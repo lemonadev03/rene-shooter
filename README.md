@@ -1,34 +1,42 @@
-# RENE SHOOTER — Beach Dry-Out Showdown
+# Rene Shooter
 
-![RENE SHOOTER key art — Rene in a #2 jersey evaporating water monsters with a solar heat blaster on a tropical beach](assets/og-art2.jpg)
+![Rene and the water monsters at Sunbreak Bay](assets/og-art2.jpg)
 
-**▶ Play it live: https://lemonadev03.github.io/rene-shooter/**
+[Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
-A first-person beach shooter built with Three.js. You play Rene: a 3D model based on the Ateneo #2 photo (white "ATENEO" #2 jersey with "RENE" on the back, blue shorts, grey knee brace on the left leg, white shoes), armed with the Solar Soaker (Sun-Dry 3000) heat blaster, fighting waves of water monsters on a beach. Firing drains solar charge; drifting sun pools (patches of concentrated sunlight) recharge it fast, plain beach sunshine trickle-charges it, and saltwater shorts it out.
+Fight through five waves on a tropical coast. Choose Easy, Normal or Hard before you start. Each difficulty has its own local high score when browser storage is available.
 
-Powerups drop around the beach (⚡ Rapid Ray, ☀️ Mega Heat, 👟 Speed Soda, ❤️ +40 HP, 🧂 Salt Storm). Charge the gun in the drifting ☀️ sun pools — A short swim in the ocean heals 6 HP a second but drains charge, and after 4 seconds the rip current drains HP harder the longer you stay in.
+## Campaign
 
-Eight monster types, each with its own trick: zigzag **Droplets**; **Tide Brutes** that ground-slam (jump to dodge); water-jet **Jetters** (burst-fire on later waves); **Surfers** that telegraph then lunge; **Gushers** that swell up and burst up close; **Puddlers** that pop into two droplets; **Coral Wardens** hiding behind breakable shell shields; and **Rain Shamans** that heal their pack. Water monsters regenerate and speed up in the ocean, but dry out (damage + slow) inside sun pools — lure them onto dry sand and into the light — kill them first. Waves ramp in count, HP, and speed across all five waves.
+- **Sunbreak Bay** — Jump onto the beach stands and bait a Brute into a slam. Keep away from swelling Gushers. After wave two, choose a third jump, faster dashes or faster recharging.
+- **Driftwood Docks** — Use the shipping containers to break sightlines, watch for Jetters and take down the Rain Shaman before it heals the pack. After wave four, choose extra damage, healing on kills or cheaper shots.
+- **Neon Atoll** — Fight The Undertow. Jump over the spreading rings, strafe past the jets and dash out of the geyser. Watch for a second ring in the final phase.
 
-## Run
-
-```bash
-python3 -m http.server 8765 --bind 127.0.0.1 --directory .
-```
-
-Open http://127.0.0.1:8765/index.html
-
-With Node 22.13+ installed, `npm run serve` serves the same address without Python. Developer checks (`npm run lint`, `check`, `smoke`, `perf`) are described in `AGENTS.md`.
+Win to unlock **Endless** for that run. Keep your score and both upgrades as the arenas cycle with faster spawns. Play again starts a fresh campaign.
 
 ## Controls
 
-- WASD move, mouse look (pointer lock; drag also works)
-- LMB blast (1 = heat ray, 2 = sponge burst), RMB aim (shoulder zoom)
-- Shift sprint, Space double-jump, Ctrl/C slide
-- R charge-boost inside a sun pool (standing in one charges automatically; the meter is solar charge)
-- 1 / 2 switch Stream / Burst
-- Touch: virtual joystick + FIRE/AIM/JUMP buttons
+| Action | Desktop |
+| --- | --- |
+| Move and sprint | WASD or arrows, Shift |
+| Look | Mouse, drag when unlocked, J and L to turn |
+| Fire and aim | Left and right mouse buttons |
+| Heat Ray and Sponge Burst | 1 and 2 |
+| Jump | Space, again in the air for a double jump |
+| Slide | C or Ctrl while sprinting |
+| Dash through danger | E |
+| Boost charging in a sun pool | Hold R |
+| Nova | Q sends a shockwave up to 15 metres |
+| Stasis | F freezes enemies and their jets for four seconds |
+| Surge | X chains lightning through up to six visible enemies |
+| Pause | P |
 
-Survive 5 waves of water monsters, from droplets and surfers to coral wardens and rain shamans.
+On touchscreens, steer with the left stick and drag on the right to look. Drag the fire button to aim while shooting. Tap the weapon slots and power icons directly. Sound and music have separate controls on the menu and pause screen.
 
-Files: `index.html`, `style.css`, `src/` native ES modules (Three.js 0.187.0 via jsDelivr import map).
+Follow the gold radar circles to moving sun pools. Kills restore solar charge. Release the trigger to recharge faster on land. A short swim heals you, but drains charge and risks a rip current. Red dots mark enemies and mint squares mark pickups.
+
+## Run locally
+
+Use Node 22.13+ or 24+ and run `npm run serve`. Open [the local game](http://127.0.0.1:8765/index.html). The browser loads native ES modules and Three.js 0.187.0 from jsDelivr. There is no production build.
+
+See [AGENTS.md](AGENTS.md) for developer setup, tests and renderer constraints. Append `?debug=1` to see frame timing, or use `?q=low`, `medium`, `high` or `ultra` to override automatic quality selection.

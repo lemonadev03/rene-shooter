@@ -14,8 +14,8 @@ function batchKey(child) {
   }
   if (
     !(
-      /** @type {THREE.MeshStandardMaterial} */ (material)
-        .isMeshStandardMaterial
+      material instanceof THREE.MeshStandardMaterial ||
+      material instanceof THREE.MeshBasicMaterial
     ) ||
     material.transparent
   ) {

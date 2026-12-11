@@ -108,7 +108,9 @@ export function updateBeam(dt) {
   material.uniforms.time.value = state.time;
   pulse = Math.max(0, pulse - dt * 22);
   // Same charge test as shoot(): below one shot's cost the gun is waiting to recharge, so the beam fades.
-  const cost = state.pu.rapid > 0 ? HEAT_RAY_COST_RAPID : HEAT_RAY_COST;
+  const cost =
+    (state.perks.reserve ? 0.5 : 1) *
+    (state.pu.rapid > 0 ? HEAT_RAY_COST_RAPID : HEAT_RAY_COST);
   const firing =
     state.mode === "play" &&
     state.weapon === 1 &&

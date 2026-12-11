@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { camera, state as S, player, look } from "../core/state.js";
 import { ScalarSpring } from "../core/spring.js";
 import { on } from "../core/events.js";
-import { shoreZ } from "../world/ocean.js";
 
 const forward = new THREE.Vector3();
 const target = new THREE.Vector3();
@@ -64,7 +63,8 @@ export function updateCamera(dt, sprint = false) {
   const lateral =
     -Math.cos(look.yaw) * player.vel.x + Math.sin(look.yaw) * player.vel.z;
   const strafeRoll =
-    -THREE.MathUtils.clamp(lateral / 5.6, -1, 1) * radians(1.2);
+    -THREE.MathUtils.clamp(lateral / 5.6, -1, 1) *
+    radians(player.dashTime > 0 ? 2.5 : 1.2);
   const slideRoll = player.sliding > 0 ? radians(4) : 0;
   camera.rotateX(
     punch.update(dt) + noise(noiseTime, 2.4) * shake * radians(0.65),
@@ -73,9 +73,11 @@ export function updateCamera(dt, sprint = false) {
   camera.rotateZ(roll.update(dt, strafeRoll + slideRoll));
   const targetFov = player.aiming
     ? 55
-    : sprint && player.speedNow > 6
-      ? 78
-      : 72;
+    : player.dashTime > 0
+      ? 85
+      : sprint && player.speedNow > 6
+        ? 78
+        : 72;
   const nextFov = fov.update(dt, targetFov);
   if (Math.abs(camera.fov - nextFov) > 0.0001) {
     camera.fov = nextFov;
@@ -86,9 +88,9 @@ export function updateCamera(dt, sprint = false) {
 
 /** @param {number} t */
 export function updateTitleCamera(t) {
-  const x = Math.sin(t * 0.035) * 18;
-  camera.position.set(x, 1.65, shoreZ(x) - 4);
-  camera.lookAt(x + 3, 1.2, 65);
+  // Keep the shoreline and offshore landmarks framed during arena previews.
+  camera.position.set(Math.sin(t * 0.035) * 5, 3.8, 0);
+  camera.lookAt(0, -2.2, 60);
   if (camera.fov !== 72) {
     camera.fov = 72;
     camera.updateProjectionMatrix();

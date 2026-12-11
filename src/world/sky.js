@@ -11,6 +11,106 @@ const lightUp = new THREE.Vector3();
 const center = new THREE.Vector3();
 const shadowSpan = 70;
 
+// Both the horizon and its reflection use the same cloud radiance, sun
+// position and grade. Keep the original HDR for daylight and IBL throughout.
+export const skyGrade = `
+vec3 gradeSky(vec3 radiance, vec3 direction, vec3 sunDir, int arena) {
+  if (arena == 0) return radiance * .9;
+  bool night = arena == 2;
+  float height = max(0., direction.y);
+  vec3 horizon = night ? vec3(.91,.085,.51) : vec3(2.4,.68,.24);
+  vec3 upper = night ? vec3(.015,.02,.17) : vec3(.17,.23,.63);
+  float clouds = smoothstep(.21, .94, dot(radiance,vec3(.25,.6,.15)));
+  vec3 tint = mix(upper, horizon, exp(-height*6.));
+  tint += clouds*(night ? vec3(.075,.03,.09) : vec3(.94,.38,.24));
+  float angle = distance(direction, sunDir);
+  vec3 glow = night ? vec3(.35,.78,1.6) : vec3(3.,1.45,.35);
+  tint += glow * (exp(-angle*7.) + 3.*(1.-smoothstep(.047,.052,angle)));
+  return tint;
+}
+`;
+
+const daylight = new THREE.Vector3();
+const daylightHorizon = new THREE.Color();
+const arena = { value: 0 };
+
+function initPanorama(texture) {
+  // Sample the panorama directly instead of allocating another 6-face
+  // half-float cube map. The PMREM is only needed for surface reflections.
+  const rotation = new THREE.Matrix4()
+    .makeRotationFromEuler(scene.backgroundRotation)
+    .invert();
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      panorama: { value: texture },
+      rotation: { value: new THREE.Matrix3().setFromMatrix4(rotation) },
+      sunDir: { value: sunDirection },
+      arena,
+    },
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir=position;
+        gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;
+      }`,
+    fragmentShader: `
+      uniform sampler2D panorama;
+      uniform mat3 rotation;
+      uniform vec3 sunDir;
+      uniform int arena;
+      varying vec3 vDir;
+      ${skyGrade}
+      void main() {
+        vec3 dir=vDir*inversesqrt(max(dot(vDir,vDir),1.e-8));
+        vec3 p=rotation*dir;
+        float longitude=dot(p.xz,p.xz)>1.e-12 ? atan(p.z,p.x) : 0.;
+        vec2 uv=vec2(longitude*.15915494,asin(clamp(p.y,-1.,1.))*.31830989)+.5;
+        vec3 col=gradeSky(texture2D(panorama,uv).rgb,dir,sunDir,arena);
+        if(arena==2 && dir.y>.05) {
+          vec2 cell=uv*vec2(265.,136.);
+          float star=fract(sin(dot(floor(cell),vec2(13.1,71.77)))*4937.37);
+          float point=1.-smoothstep(.04,.13,length(fract(cell)-.5));
+          col+=vec3(.74,.9,1.)*point*step(.94,star)*smoothstep(.05,.3,dir.y);
+        }
+        if(any(isnan(col)) || any(isinf(col))) col=vec3(0.);
+        gl_FragColor=vec4(clamp(col,0.,64.),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), material);
+  sky.frustumCulled = false;
+  sky.renderOrder = 1000;
+  sky.userData.excludeFromAO = true;
+  scene.add(sky);
+}
+
+export function setLighting(index) {
+  arena.value = index;
+  if (!scene.fog) return;
+  if (index === 0) sunDirection.copy(daylight);
+  else if (index === 1) sunDirection.set(0.19, 0.205, 1).normalize();
+  else sunDirection.set(0.38, 0.32, 1).normalize();
+  right.crossVectors(up, sunDirection).normalize();
+  lightUp.crossVectors(sunDirection, right).normalize();
+  sun.color.set([0xfff4e4, 0xffaa68, 0xa292ff][index]);
+  sun.intensity = [3.4, 5.2, 2.4][index];
+  scene.environmentIntensity = [0.3, 0.23, 0.14][index];
+  if (index === 0) scene.fog.color.copy(daylightHorizon);
+  else scene.fog.color.set(index === 1 ? 0xffb87e : 0xa649c8);
+  scene.fog.density = [0.0018, 0.006, 0.005][index];
+  Object.assign(scene.userData.lighting, {
+    sunDirection: sunDirection.toArray(),
+    sunElevation: THREE.MathUtils.radToDeg(Math.asin(sunDirection.y)),
+    sunAzimuth: THREE.MathUtils.radToDeg(
+      Math.atan2(sunDirection.x, sunDirection.z),
+    ),
+  });
+  updateSky();
+}
+
 function analyzeSky(texture) {
   const { data, width, height } = texture.image;
   const read =
@@ -102,33 +202,18 @@ export function initSky(renderer) {
       const rotation = -Math.PI / 4 - Math.atan2(direction.x, direction.z);
       scene.backgroundRotation.set(0, rotation, 0);
       scene.environmentRotation.copy(scene.backgroundRotation);
-      sunDirection.copy(direction).applyEuler(scene.backgroundRotation);
-      right.crossVectors(up, sunDirection).normalize();
-      lightUp.crossVectors(sunDirection, right).normalize();
-      background.mapping = environment.mapping =
-        THREE.EquirectangularReflectionMapping;
-      scene.background = background;
-      scene.backgroundIntensity = 0.9;
+      daylight.copy(direction).applyEuler(scene.backgroundRotation);
+      initPanorama(background);
+      environment.mapping = THREE.EquirectangularReflectionMapping;
       const pmrem = new THREE.PMREMGenerator(renderer);
       const lighting = pmrem.fromEquirectangular(environment);
       scene.environment = lighting.texture;
-      // The HDR contains the solar disc too; keep indirect light below the shadow-casting key.
-      scene.environmentIntensity = 0.3;
       environment.dispose();
       pmrem.dispose();
-      scene.fog = new THREE.FogExp2(
-        horizon.multiplyScalar(scene.backgroundIntensity),
-        0.0018,
-      );
-      scene.userData.lighting = {
-        sunDirection: sunDirection.toArray(),
-        sunElevation: THREE.MathUtils.radToDeg(Math.asin(sunDirection.y)),
-        sunAzimuth: THREE.MathUtils.radToDeg(
-          Math.atan2(sunDirection.x, sunDirection.z),
-        ),
-        hdriPeak: peak,
-      };
-      updateSky();
+      daylightHorizon.copy(horizon).multiplyScalar(0.9);
+      scene.fog = new THREE.FogExp2();
+      scene.userData.lighting = { hdriPeak: peak };
+      setLighting(arena.value);
     })(),
   );
 }

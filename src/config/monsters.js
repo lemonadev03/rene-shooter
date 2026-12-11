@@ -108,3 +108,43 @@ export const MON = [
     glow: true,
   },
 ];
+
+// Uses the Tide Brute slot and its existing light. These are final-wave values,
+// before the selected difficulty multiplier, not the scaling curve for adds.
+/** @type {MonsterDef} */
+export const UNDERTOW = {
+  ...MON[1],
+  name: "THE UNDERTOW",
+  s: 3.15,
+  hp: 1250,
+  speed: 3.4,
+  score: 2500,
+  dmg: 18,
+};
+
+/** Distance from the Brute inside which a slam connects (m). */
+export const SLAM_RADIUS = 3.8;
+/** Distance from a bursting Gusher inside which it can hurt the player (m). */
+export const BURST_RADIUS = 3.4;
+/** Distance from a marked geyser's center the player must clear (m). */
+export const GEYSER_RADIUS = 3.6;
+/** Rising column damage (HP). */
+export const GEYSER_DAMAGE = 21;
+/** Horizontal distance each expanding breaker travels (m). */
+export const BREAKER_RANGE = 38;
+/** Initial radial wave speed (m/s). */
+export const BREAKER_SPEED = 14;
+/** Feet at or above this height clear the crest (m). */
+export const BREAKER_HEIGHT = 0.65;
+/** Damage from each expanding breaker (HP). */
+export const BREAKER_DAMAGE = 17;
+/** Delay between twin crests in phase three (s). */
+export const BREAKER_GAP = 1.35;
+/** Speed on leaving the ground to vault cover (m/s). */
+export const VAULT_SPEED = 11.8;
+/** Vertical acceleration while vaulting (m/s²). */
+export const VAULT_GRAVITY = 21;
+/** Time spent pressing into cover before leaping over it (s). */
+export const VAULT_DELAY = 0.48;
+/** Ordinary melee warning time before checking for contact (s). */
+export const STRIKE_DELAY = 0.24;

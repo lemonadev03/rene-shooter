@@ -1,8 +1,11 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, rand, V3, mat, box, cyl, sph } from "../core/utils.js";
-import { scene, balls, player, PLAYER_R } from "../core/state.js";
-import { seaZ, bedY } from "./ocean.js";
+import { scene, balls, player, PLAYER_R, colliders } from "../core/state.js";
+import { buildArenas } from "./arenas.js";
+import { resetPools } from "./pools.js";
+import { setLighting } from "./sky.js";
+import { seaZ, bedY, setOceanPalette } from "./ocean.js";
 import {
   addCircle,
   addSeg,
@@ -18,6 +21,36 @@ import { PIER } from "./pier.js";
 export { PIER };
 let bonfireFlames = [];
 let sailboats = [];
+let arenas, activeArena;
+const resortBalls = [];
+export function setArena(index) {
+  const next = arenas[index];
+  if (activeArena !== next) {
+    if (activeArena) {
+      scene.remove(activeArena.group);
+      // Scatter may asynchronously append or remove rock footprints. Only
+      // unregister the exact solids owned by the outgoing map.
+      for (const solid of activeArena.solids) {
+        const i = colliders.indexOf(solid);
+        if (i >= 0) colliders.splice(i, 1);
+      }
+    }
+    activeArena = next;
+    scene.add(next.group);
+    colliders.push(...next.solids);
+    balls.length = 0;
+    if (index === 0) balls.push(...resortBalls);
+  }
+  for (const ball of balls) {
+    ball.m.position.copy(ball.home);
+    ball.m.rotation.set(0, 0, 0);
+    ball.vx = ball.vz = 0;
+  }
+  resetPools(index);
+  setLighting(index);
+  setOceanPalette(index);
+}
+
 export function initBeach() {
   const surfaces = createBeachMaterials();
   initScatter();
@@ -174,8 +207,19 @@ export function initBeach() {
       }); // posts run down into the seabed
     const sub = merge(under);
     g.add(sub, merge(rails));
+    addBox(
+      PIER.x,
+      PIER.z,
+      PIER.w / 2,
+      PIER.len / 2,
+      0,
+      2.62,
+      PIER.bottom,
+      true,
+    );
     scene.add(g);
   }
+  const resort = new THREE.Group();
   // sailboats drifting on the horizon
   sailboats = [];
   function sailboat(x, z, sailCol, spd) {
@@ -195,7 +239,7 @@ export function initBeach() {
     g.add(sail);
     g.add(cyl(0.04, 0.04, 2.9, mat(0x8a6242, 0.8), -0.1, 1.8, 0, 6));
     g.scale.setScalar(1.6);
-    scene.add(g);
+    resort.add(g);
     sailboats.push({ g, spd, ph: rand(0, 6) });
   }
   sailboat(-55, 72, 0xff4d6d, 0.55);
@@ -226,6 +270,7 @@ export function initBeach() {
     ),
   );
   palms.build();
+  const shared = colliders.length;
   // umbrellas + towels + beach balls
   const umbCols = [0xff4d6d, 0xffb020, 0x00b4d8, 0x7c3aed, 0xff6b35];
   function umbrella(x, z, c) {
@@ -241,7 +286,7 @@ export function initBeach() {
     top.castShadow = true;
     g.add(top);
     g.rotation.z = 0.12;
-    scene.add(g);
+    resort.add(g);
     g.updateMatrixWorld(true);
     const pt = g.localToWorld(V3(0, 2.1, 0));
     addSeg(x, z, pt.x, pt.z, 0.2, 2.6);
@@ -251,7 +296,7 @@ export function initBeach() {
     tow.rotation.z = rand(0, 3);
     tow.position.set(x + 1.2, 0.03, z + 0.6);
     tow.receiveShadow = true;
-    scene.add(tow);
+    resort.add(tow);
   }
   [
     [-12, -6],
@@ -269,8 +314,8 @@ export function initBeach() {
     [-28, -18],
   ].forEach(([x, z], i) => {
     const b = sph(0.42, mat(umbCols[i], 0.25), x, 0.42, z);
-    scene.add(b);
-    balls.push({ m: b, vx: 0, vz: 0 });
+    resort.add(b);
+    resortBalls.push({ m: b, home: b.position.clone(), vx: 0, vz: 0 });
   });
   // volleyball net
   {
@@ -293,7 +338,7 @@ export function initBeach() {
     net.position.y = 1.85;
     g.add(net);
     mergeStaticChildren(g, [net]);
-    scene.add(g);
+    resort.add(g);
     g.updateMatrixWorld(true);
     const pa = g.localToWorld(V3(-3, 0, 0)),
       pb = g.localToWorld(V3(3, 0, 0));
@@ -327,7 +372,7 @@ export function initBeach() {
     roof.castShadow = true;
     g.add(roof);
     g.add(box(2.45, 0.9, 0.08, mat(0x87ceeb, 0.2, 0.2), 0, 4.05, 1.12));
-    scene.add(g);
+    resort.add(g);
     g.updateMatrixWorld(true);
     // four slanted legs are what touch the ground (you can walk under the cabin between them)
     for (let i = 0; i < 4; i++) {
@@ -338,7 +383,7 @@ export function initBeach() {
   }
   // crates (rock scans and their footprints are registered in scatter.js)
   const crates = new THREE.Group();
-  scene.add(crates);
+  resort.add(crates);
   [
     [4, -20],
     [5.2, -20],
@@ -346,9 +391,10 @@ export function initBeach() {
   ].forEach(([x, z]) => {
     const cr = box(1, 1, 1, mat(0xb08954, 0.85), x, 0.5, z);
     crates.add(cr);
-    addBox(x, z, 0.5, 0.5, 0, 1);
+    addBox(x, z, 0.5, 0.5, 0, 1, 0, true);
   });
   mergeStaticChildren(crates);
+  arenas = buildArenas(resort, colliders.splice(shared));
 }
 export function updateBeach(dt, t) {
   updateSandQuality();
@@ -358,6 +404,8 @@ export function updateBeach(dt, t) {
     const sc = 1 + Math.sin(t * 11 + o.ph) * 0.22;
     o.f.scale.set(sc, sc * (1 + Math.sin(t * 13 + o.ph) * 0.18), sc);
   });
+  if (activeArena?.wheel) activeArena.wheel.rotation.z = t * 0.086;
+  if (activeArena !== arenas[0]) return;
   sailboats.forEach((s) => {
     s.g.position.x += s.spd * dt;
     if (s.g.position.x > 120) s.g.position.x = -120;

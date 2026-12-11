@@ -1,3 +1,4 @@
+import { DIFFICULTIES } from "../config/waves.js";
 import * as THREE from "three";
 import { V3 } from "./utils.js";
 import {
@@ -11,6 +12,11 @@ import {
 } from "../config/session.js";
 export const state = {
   mode: "title",
+  difficulty: DIFFICULTIES[1],
+  perks: /** @type {Record<string, boolean>} */ ({}),
+  arena: 0,
+  powers: { nova: 0, stasis: 0, surge: 0 },
+  stasis: 0,
   hp: MAX_HP,
   water: MAX_CHARGE,
   score: 0,
@@ -31,6 +37,8 @@ export const player = {
   vy: 0,
   onGround: true,
   jumps: 0,
+  dashTime: 0,
+  dashCd: 0,
   speedNow: 0,
   sliding: 0,
   aiming: false,

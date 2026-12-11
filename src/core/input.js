@@ -6,7 +6,13 @@ export const LOOK_SENSITIVITY = 0.0022;
 const PITCH_LIMIT = (89 * Math.PI) / 180;
 
 export async function requestPointerLock() {
-  if (!canvas.requestPointerLock || input.locked) return;
+  if (
+    matchMedia("(pointer: coarse)").matches ||
+    window.origin === "null" ||
+    !canvas.requestPointerLock ||
+    input.locked
+  )
+    return;
   try {
     await canvas.requestPointerLock({ unadjustedMovement: true });
   } catch {
@@ -18,7 +24,10 @@ export async function requestPointerLock() {
   }
 }
 
-export function applyLookInput() {
+export function applyLookInput(dt) {
+  // Continuous turning also works in embeds without pointer lock.
+  const turn = (input.keys.KeyJ ? 1 : 0) - (input.keys.KeyL ? 1 : 0);
+  look.yaw += turn * 2.8 * dt;
   look.yaw -= input.lookX * LOOK_SENSITIVITY;
   look.pitch = clamp(
     look.pitch - input.lookY * LOOK_SENSITIVITY,
@@ -53,9 +62,11 @@ export function resetInput() {
   $("joyStick").style.transform = "translate(-50%,-50%)";
 }
 
-export function initInput({ tryJump, setWeapon }) {
+export function initInput({ tryJump, tryDash, setWeapon }) {
   addEventListener("keydown", (e) => {
+    if (S.mode !== "play" || e.repeat) return;
     input.keys[e.code] = true;
+    if (e.code === "KeyE") tryDash();
     if (e.code === "Space") {
       e.preventDefault();
       tryJump();
@@ -114,38 +125,40 @@ export function initInput({ tryJump, setWeapon }) {
 
   const joy = $("joy");
   const joyStick = $("joyStick");
-  canvas.addEventListener(
-    "touchstart",
-    (e) => {
-      for (const t of e.changedTouches) {
-        if (t.clientX > innerWidth * 0.45 && lookId === null) {
-          lookId = t.identifier;
+  for (const surface of [canvas, $("btnFire")]) {
+    surface.addEventListener(
+      "touchstart",
+      (e) => {
+        for (const t of e.changedTouches) {
+          if (t.clientX > innerWidth * 0.45 && lookId === null) {
+            lookId = t.identifier;
+            lookLast = { x: t.clientX, y: t.clientY };
+          }
+        }
+      },
+      { passive: false },
+    );
+    surface.addEventListener(
+      "touchmove",
+      (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier !== lookId) continue;
+          // Preserve the touch look speed, using the same unsmoothed frame path.
+          input.lookX += ((t.clientX - lookLast.x) * 0.008) / LOOK_SENSITIVITY;
+          input.lookY += ((t.clientY - lookLast.y) * 0.008) / LOOK_SENSITIVITY;
           lookLast = { x: t.clientX, y: t.clientY };
         }
-      }
-    },
-    { passive: false },
-  );
-  canvas.addEventListener(
-    "touchmove",
-    (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier !== lookId) continue;
-        // Preserve the touch look speed, using the same unsmoothed frame path.
-        input.lookX += ((t.clientX - lookLast.x) * 0.008) / LOOK_SENSITIVITY;
-        input.lookY += ((t.clientY - lookLast.y) * 0.008) / LOOK_SENSITIVITY;
-        lookLast = { x: t.clientX, y: t.clientY };
-      }
-    },
-    { passive: false },
-  );
-  const releaseLook = (e) => {
-    for (const t of e.changedTouches)
-      if (t.identifier === lookId) lookId = null;
-  };
-  canvas.addEventListener("touchend", releaseLook);
-  canvas.addEventListener("touchcancel", releaseLook);
+      },
+      { passive: false },
+    );
+    const releaseLook = (e) => {
+      for (const t of e.changedTouches)
+        if (t.identifier === lookId) lookId = null;
+    };
+    surface.addEventListener("touchend", releaseLook);
+    surface.addEventListener("touchcancel", releaseLook);
+  }
   joy.addEventListener(
     "touchstart",
     (e) => (joyId = e.changedTouches[0].identifier),
@@ -178,6 +191,14 @@ export function initInput({ tryJump, setWeapon }) {
   };
   joy.addEventListener("touchend", releaseJoy);
   joy.addEventListener("touchcancel", releaseJoy);
+  $("btnDash").addEventListener(
+    "touchstart",
+    (e) => {
+      e.preventDefault();
+      tryDash();
+    },
+    { passive: false },
+  );
   $("btnJump").addEventListener(
     "touchstart",
     (e) => {

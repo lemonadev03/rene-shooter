@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { scene } from "../core/state.js";
-import { sunDirection } from "./sky.js";
+import { sunDirection, skyGrade } from "./sky.js";
 export const shoreZ = (x) =>
   15.1 +
   Math.sin(x * 0.11) * 0.7 +
@@ -12,6 +12,15 @@ const _q = (u) => (u <= 0 ? 0 : u < 1 ? u * u * 0.5 : u - 0.5);
 export const bedY = (x, z) => Math.max(-1.45, -0.09 * _q(z - shoreZ(x) + 1.2));
 
 let oceanMat;
+export function setOceanPalette(index) {
+  const { uArena, uSunCol, uFoam, uShallow, uMid, uDeep } = oceanMat.uniforms;
+  uArena.value = index;
+  uSunCol.value.set([0xfff2cc, 0xffa345, 0x8ddfff][index]);
+  uFoam.value.set([0xffffff, 0xffdfb5, 0x83d3f8][index]);
+  uShallow.value.set([0x3dbaab, 0x73b4a6, 0x278fbc][index]);
+  uMid.value.set([0x0a859e, 0x3b6785, 0x333288][index]);
+  uDeep.value.set([0x043866, 0x3f3656, 0x1a1448][index]);
+}
 export function initOcean() {
   // tiny random texture = cheap value noise for ripples and foam (bilinear filtering smooths it; far cheaper than hash noise per pixel)
   const _noiseTex = (() => {
@@ -46,7 +55,7 @@ vec3 wv(vec2 p,vec2 dir,float k,float amp,float sp,float t){float ph=k*dot(p,dir
         uDeep: { value: linearColor(0.015, 0.22, 0.4) },
         uSky: { value: null },
         uSkyRotation: { value: new THREE.Matrix3() },
-        uSkyIntensity: { value: 0.9 },
+        uArena: { value: 0 },
         uFoam: { value: linearColor(1, 1, 1) },
         uSunCol: { value: linearColor(1, 0.95, 0.8) },
         uSunDir: { value: new THREE.Vector3(-28, 42, 22).normalize() },
@@ -68,8 +77,9 @@ vec3 wv(vec2 p,vec2 dir,float k,float amp,float sp,float t){float ph=k*dot(p,dir
       #include <fog_vertex>
     }`,
     fragmentShader: `
-    uniform float uTime; uniform sampler2D uNoise; uniform samplerCube uSky; uniform mat3 uSkyRotation; uniform float uSkyIntensity; uniform vec3 uShallow,uMid,uDeep,uFoam,uSunCol,uSunDir; varying vec3 vWorld; varying vec3 vN; varying float vD;
+    uniform float uTime; uniform sampler2D uNoise; uniform samplerCube uSky; uniform mat3 uSkyRotation; uniform int uArena; uniform vec3 uShallow,uMid,uDeep,uFoam,uSunCol,uSunDir; varying vec3 vWorld; varying vec3 vN; varying float vD;
     #include <fog_pars_fragment>
+    ${skyGrade}
     ${SEA_GLSL}
     vec4 nz(vec2 p){return texture2D(uNoise,p*(1./128.));}
     void main(){
@@ -91,7 +101,7 @@ vec3 wv(vec2 p,vec2 dir,float k,float amp,float sp,float t){float ph=k*dot(p,dir
       // r187 PMREM is a native cubemap: sample the same HDR radiance used by
       // the Standard materials, with Schlick's water/air reflectance below.
       vec3 skyDir=normalize(uSkyRotation*R);
-      vec3 sky=textureLod(uSky,skyDir,0.).rgb*uSkyIntensity;
+      vec3 sky=gradeSky(textureLod(uSky,skyDir,0.).rgb,R,uSunDir,uArena);
       float fres=.0204+.9796*pow(1.-ndv,5.);
       vec3 col=mix(body,sky,fres);
       float alpha=mix(.22,.97,smoothstep(0.,1.0,depth));
@@ -104,12 +114,13 @@ vec3 wv(vec2 p,vec2 dir,float k,float amp,float sp,float t){float ph=k*dot(p,dir
       float fn=nz(p*vec2(1.2,2.0)+vec2(uTime*.06,uTime*.1)).b*.6+nz(p*4.+vec2(uTime*.12,-uTime*.08)).a*.4;
       float edge=1.-smoothstep(0.,.16+.3*fn,depth);
       float saw=fract(d*.085+uTime*.045);
-      float crest=exp(-pow((saw-.5)/.09,2.));
+      float crest=exp(-pow(abs(saw-.5)/.09,2.));
       float lace=smoothstep(.4,.62,nz(p*vec2(.9,1.6)+vec2(uTime*.2,uTime*.12)).r);
       float lines=crest*lace*(1.-smoothstep(4.,18.,d))*smoothstep(.5,2.5,d);
       float foam=clamp(edge*(.7+.5*fn)+lines*.75,0.,1.);
       col=mix(col,uFoam,foam*.9); alpha=max(alpha,foam*.92);
-      gl_FragColor=vec4(col,alpha);
+      if(any(isnan(col)) || any(isinf(col))) col=body;
+      gl_FragColor=vec4(clamp(col,0.,64.),alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
@@ -138,7 +149,6 @@ export function updateOcean(t) {
     oceanMat.uniforms.uSky.value = scene.environment;
     skyRotation.makeRotationFromEuler(scene.environmentRotation).invert();
     oceanMat.uniforms.uSkyRotation.value.setFromMatrix4(skyRotation);
-    oceanMat.uniforms.uSkyIntensity.value = scene.backgroundIntensity;
-    oceanMat.uniforms.uSunDir.value.copy(sunDirection);
   }
+  oceanMat.uniforms.uSunDir.value.copy(sunDirection);
 }

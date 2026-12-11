@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { clamp, rand, mat, box, sph } from "../core/utils.js";
+import { rand, mat, box, sph } from "../core/utils.js";
 import { scene, sunPoolSpots } from "../core/state.js";
 import { mergeStaticChildren } from "./staticBatch.js";
 import { makeLabel } from "../vfx/labels.js";
@@ -145,7 +145,7 @@ function buildPool(x, z, accent) {
   mergeStaticChildren(g, [glow, core, orb]);
   addBeacon(g, 0, 0, {
     label: "SUN POOL",
-    sub: "stand here to charge · it drifts",
+    sub: "stand here to recharge",
     color: 0xffd23a,
     h: 6.5,
     scale: 0.95,
@@ -170,6 +170,83 @@ export function initPools() {
   buildPool(-16, -4, 0xff4d8d);
   buildPool(19, -12, 0xff7b1c);
   buildPool(-2, -27, 0x00b4d8);
+  resetPools(0);
+}
+// Keep the moving recharge stations in open lanes. Each route is a loop,
+// so the panel never disappears inside cover or maroons a player in the sea.
+const routes = [
+  [
+    [
+      [-16, -5],
+      [-21, -6],
+      [-22, -12],
+      [-18, -7],
+    ],
+    [
+      [19, -10],
+      [24, -14],
+      [25, -21],
+      [21, -15],
+    ],
+    [
+      [-2, -25],
+      [-1, -15],
+      [-4, -18],
+      [-2, -28],
+    ],
+  ],
+  [
+    [
+      [-12, -16],
+      [-6, -14],
+      [-3, -16],
+      [-6, -19],
+    ],
+    [
+      [19, -10],
+      [23, -15],
+      [26, -21],
+      [20, -18],
+    ],
+    [
+      [1, -26],
+      [8, -27],
+      [12, -30],
+      [3, -31],
+    ],
+  ],
+  [
+    [
+      [-8, -5],
+      [-11, -10],
+      [-9, -15],
+      [-6, -9],
+    ],
+    [
+      [13, -9],
+      [15, -5],
+      [10, -2],
+      [12, -7],
+    ],
+    [
+      [0, -21],
+      [5, -17],
+      [3, -23],
+      [-4, -24],
+    ],
+  ],
+];
+export function resetPools(index) {
+  pools.forEach((p, i) => {
+    p.path = routes[index][i];
+    p.next = 0;
+    [p.tx, p.tz] = p.path[0];
+    p.g.position.set(p.tx, 0, p.tz);
+    p.spot.x = p.tx;
+    p.spot.z = p.tz;
+    p.wait = 2 + i;
+    p.g.rotation.y = 0;
+  });
 }
 function updatePoolsAndBeacons(dt, t) {
   for (const a of beaconAnims) {
@@ -186,10 +263,10 @@ function updatePoolsAndBeacons(dt, t) {
       d = Math.hypot(dx, dz);
     if (p.wait > 0) {
       p.wait -= dt;
-    } else if (d < 1) {
+    } else if (d < 0.1) {
       p.wait = rand(2.5, 6);
-      p.tx = clamp(p.g.position.x + rand(-22, 22), -42, 42);
-      p.tz = clamp(p.g.position.z + rand(-16, 16), -34, 12);
+      p.next = (p.next + 1) % p.path.length;
+      [p.tx, p.tz] = p.path[p.next];
     } else {
       const sp = 1.35 * dt;
       p.g.position.x += (dx / d) * sp;

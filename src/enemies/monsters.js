@@ -1,3 +1,4 @@
+import { enemyScaleWave } from "../config/waves.js";
 import * as THREE from "three";
 import { clamp, rand, titleCase } from "../core/utils.js";
 import {
@@ -13,38 +14,60 @@ import { feed } from "../ui/hud.js";
 import { hurtPlayer } from "../player/controller.js";
 import { inSea, bedY } from "../world/ocean.js";
 import { resolveCollision } from "../core/collision.js";
-import { MON } from "../config/monsters.js";
+import {
+  MON,
+  UNDERTOW,
+  BURST_RADIUS,
+  SLAM_RADIUS,
+  VAULT_SPEED,
+  VAULT_GRAVITY,
+  VAULT_DELAY,
+  STRIKE_DELAY,
+} from "../config/monsters.js";
+import { updateUndertow, poseUndertow } from "./undertow.js";
 import {
   MONSTER_POOL_SIZE,
   acquireMonster,
   releaseMonster,
+  prepareMonster,
+  updateHealthBar,
 } from "./monsterModel.js";
-const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _v3 = new THREE.Vector3();
 const _en = { x: 0, z: 0 };
-function addEnemy(kind, x, z) {
-  const def = MON[kind];
+const body = { feet: 0, height: 0, floor: 0, ceiling: Infinity };
+function addEnemy(kind, x, z, boss = false) {
+  const def = boss ? UNDERTOW : MON[kind];
   const m = acquireMonster(kind);
   m.g.position.set(x, 0, z);
   scene.add(m.g);
-  const wv = Math.max(1, S.wave || 1);
-  const hp = def.hp * (1 + (wv - 1) * 0.18);
+  const wv = enemyScaleWave(Math.max(1, S.wave), boss);
+  const hp = def.hp * (1 + (wv - 1) * 0.18) * (S.difficulty?.hp ?? 1);
   const e = {
     ...m,
     kind,
     def,
+    boss,
+    s: def.s,
+    phaseIndex: 1,
+    warning: "",
+    pattern: 0,
+    foot: 0,
+    vy: 0,
+    blocked: 0,
+    strikeT: 0,
+    pose: { state: "idle", speed: 0, inSea: false },
     pos: m.g.position,
     hp,
     maxHp: hp,
-    speed: def.speed * (1 + (wv - 1) * 0.05),
+    speed: def.speed * (1 + (wv - 1) * 0.05) * (S.difficulty?.speed ?? 1),
     side: Math.random() < 0.5 ? 1 : -1,
     atkCd: 0,
     shootCd: rand(1, 2.4),
     phase: rand(0, 6),
     wet: 0,
     state: "chase",
-    stateT: 0,
+    stateT: boss ? 1.8 : 0,
     abCd:
       kind === 3 ? rand(0.4, 1) : kind === 1 ? rand(0.8, 1.6) : rand(1.4, 2.8),
     burstLeft: 0,
@@ -57,6 +80,7 @@ function addEnemy(kind, x, z) {
     shieldHp: (def.shield || 0) * (1 + (wv - 1) * 0.15),
     maxShield: (def.shield || 0) * (1 + (wv - 1) * 0.15),
   };
+  prepareMonster(e);
   enemies.push(e);
   _v3.set(x, 0.6, z);
   spawnP(_v3, 14, 0x38bdf8, 2, 0.6, 1, 2.5);
@@ -71,7 +95,7 @@ function burstGusher(e) {
   noiseHit(0.35, 0.2, 900);
   beep(500, 0.25, "sine", 0.08, -350);
   S.shake = Math.max(S.shake, 0.4);
-  if (player.pos.distanceTo(e.pos) < 3.4) hurtPlayer(20);
+  if (player.pos.distanceTo(e.pos) < BURST_RADIUS) hurtPlayer(20);
 }
 function killEnemy(e, scored = true) {
   if (e.dead) return;
@@ -93,6 +117,14 @@ function killEnemy(e, scored = true) {
   noiseHit(0.3, 0.14, 1200);
   const sx = e.pos.x,
     sz = e.pos.z;
+  if (e.boss) {
+    _v3.copy(e.pos);
+    _v3.y += e.s;
+    spawnP(_v3, 110, 0xffd15c, 8, 1.35, -7, 6);
+    spawnP(_v3, 100, 0x64fff8, 6, 1.35, -6, 6);
+    noiseHit(0.3, 0.18, 300);
+    e.warning = "";
+  }
   scene.remove(e.g);
   if (e.kind === 5) {
     // PUDDLER pops into two Droplets
@@ -130,6 +162,65 @@ function damageEnemy(e, dmg, hitPos) {
   if (e.hp <= 0) killEnemy(e, true);
 }
 
+// Stay on the same side of a prop until clear. If sliding fails or the
+// target is above us, vault it using the same floor/ceiling test as the player.
+function moveEnemy(e, mx, mz, speed, dt) {
+  const rad = 0.55 * e.s;
+  body.feet = e.foot;
+  body.height = Math.min(1.75, 1.3 * e.s);
+  const blocked = resolveCollision(e.pos, rad, _en, e.boss ? undefined : body);
+  if (blocked && speed > 0) {
+    if (e.blocked === 0) {
+      const side = -_en.z * mx + _en.x * mz;
+      if (Math.abs(side) > 0.1) e.side = Math.sign(side);
+    }
+    e.blocked += dt;
+    if (e.boss || player.pos.y - e.foot < 1) {
+      e.pos.x -= _en.z * e.side * speed * dt * 0.9;
+      e.pos.z += _en.x * e.side * speed * dt * 0.9;
+      resolveCollision(e.pos, rad, undefined, e.boss ? undefined : body);
+    }
+  } else e.blocked = Math.max(0, e.blocked - 2 * dt);
+  if (e.boss) return;
+  if (e.blocked > VAULT_DELAY && e.foot === body.floor && e.state === "chase") {
+    e.vy = VAULT_SPEED;
+    e.blocked = 0;
+    spawnP(e.pos, 6, 0x94f0ff, 1.4, 0.35, -3, 2);
+  }
+  e.vy -= VAULT_GRAVITY * dt;
+  e.foot += e.vy * dt;
+  if (e.foot <= body.floor) {
+    e.foot = body.floor;
+    e.vy = 0;
+  } else if (e.foot + body.height > body.ceiling) {
+    e.foot = body.ceiling - body.height;
+    e.vy = 0;
+  }
+}
+
+function telegraph(e) {
+  const tell = e.tell;
+  tell.visible = false;
+  if (e.boss) {
+    poseUndertow(e);
+    return;
+  }
+  const slam = e.kind === 1 && e.state === "windup";
+  const dash = e.kind === 3 && e.state === "windup";
+  if (!slam && !dash && e.burstTimer < 0 && (e.strikeT <= 0 || e.kind === 3))
+    return;
+  tell.visible = true;
+  const size = slam
+    ? SLAM_RADIUS
+    : dash
+      ? 1
+      : e.kind === 4
+        ? BURST_RADIUS
+        : 1.7 * e.s;
+  tell.scale.setScalar(size / e.g.scale.x);
+  tell.position.y = (e.foot + 0.05 - e.pos.y) / e.g.scale.y;
+}
+
 export function updateMonsters(dt, t, fireWaterJet) {
   let alive = 0;
   for (const e of enemies) {
@@ -137,9 +228,15 @@ export function updateMonsters(dt, t, fireWaterJet) {
     alive++;
     // home turf: water monsters rehydrate (regen + haste) in the OCEAN only; sun pools dry them out — lure them onto dry sand and into the light
     const inWater = inSea(e.pos.x, e.pos.z);
-    const inSun = sunPoolSpots.some(
-      (s) => Math.hypot(e.pos.x - s.x, e.pos.z - s.z) < s.r,
-    );
+    let inSun = false;
+    for (const spot of sunPoolSpots) {
+      const sx = e.pos.x - spot.x,
+        sz = e.pos.z - spot.z;
+      if (sx * sx + sz * sz < spot.r * spot.r) {
+        inSun = true;
+        break;
+      }
+    }
     if (inWater && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + 5 * dt);
     if (inSun) {
       e.hp -= 3.5 * dt;
@@ -162,13 +259,13 @@ export function updateMonsters(dt, t, fireWaterJet) {
     e.healCd -= dt;
     e.boost = 1;
     e.lift = 0;
-    _v1.copy(player.pos).sub(e.pos);
-    _v1.y = 0;
-    const dist = _v1.length();
-    const dir = _v1.normalize();
-    const dx = dir.x,
-      dz = dir.z;
-    const stopAt = e.kind === 2 || e.kind === 7 ? 11.5 : 1.35 * e.s;
+    const deltaX = player.pos.x - e.pos.x,
+      deltaZ = player.pos.z - e.pos.z;
+    const dist = Math.hypot(deltaX, deltaZ);
+    const dx = deltaX / (dist || 1),
+      dz = deltaZ / (dist || 1);
+    const ranged = e.kind === 2 || (e.kind === 7 && enemies.length > 1);
+    const stopAt = e.boss ? 7 : ranged ? 11.5 : 1.35 * e.s;
     let mx = dx,
       mz = dz,
       mv =
@@ -178,6 +275,10 @@ export function updateMonsters(dt, t, fireWaterJet) {
         (S.pu.freeze > 0 ? 0.42 : 1) *
         (inWater ? 1.18 : 1);
     // ---- per-type abilities ----
+    if (e.boss) {
+      updateUndertow(e, dt, dist, fireWaterJet);
+      if (e.state !== "chase") mv = 0;
+    }
     if (e.kind === 0) {
       // DROPLET: zigzag weave
       const w = Math.sin(e.phase * 1.6) * 0.55;
@@ -189,9 +290,12 @@ export function updateMonsters(dt, t, fireWaterJet) {
     }
     if (e.kind === 3) {
       // SURFER: windup → lunge → tired (backsteps first if already in your face)
-      if (e.state === "chase" && e.abCd <= 0 && dist < 13 && dist > 2.1) {
+      if (e.state === "chase" && e.abCd <= 0 && dist < 7 && dist > 2.1) {
         e.state = "windup";
-        e.stateT = 0.45;
+        e.stateT = 0.55;
+        e.dashX = dx;
+        e.dashZ = dz;
+        mv = 0;
         beep(880, 0.08, "square", 0.03);
       } else if (e.state === "chase" && e.abCd <= 0 && dist <= 2.1) {
         e.state = "retreat";
@@ -203,7 +307,10 @@ export function updateMonsters(dt, t, fireWaterJet) {
         e.stateT -= dt;
         if (e.stateT <= 0) {
           e.state = "windup";
-          e.stateT = 0.45;
+          e.stateT = 0.55;
+          e.dashX = dx;
+          e.dashZ = dz;
+          mv = 0;
           beep(880, 0.08, "square", 0.03);
         }
       } else if (e.state === "windup") {
@@ -213,8 +320,6 @@ export function updateMonsters(dt, t, fireWaterJet) {
         if (e.stateT <= 0) {
           e.state = "dash";
           e.stateT = 0.34;
-          e.dashX = dx;
-          e.dashZ = dz;
           beep(240, 0.12, "sawtooth", 0.05, 300);
         }
       } else if (e.state === "dash") {
@@ -241,7 +346,11 @@ export function updateMonsters(dt, t, fireWaterJet) {
     }
     if (e.kind === 4) {
       // GUSHER: swells at close range, then bursts
-      if (e.burstTimer < 0 && dist < 2.5) {
+      if (
+        e.burstTimer < 0 &&
+        dist < 2.5 &&
+        Math.abs(player.pos.y - e.foot) < 2
+      ) {
         e.burstTimer = 0.85;
         feed("Gusher about to burst. Get clear.");
       }
@@ -256,9 +365,9 @@ export function updateMonsters(dt, t, fireWaterJet) {
         }
       }
     }
-    if (e.kind === 1) {
+    if (e.kind === 1 && !e.boss) {
       // TIDE BRUTE: ground slam (jump to dodge)
-      if (e.state === "chase" && e.abCd <= 0 && dist < 6) {
+      if (e.state === "chase" && e.abCd <= 0 && dist < 5 && e.vy === 0) {
         e.state = "windup";
         e.stateT = 0.55;
         beep(140, 0.2, "sawtooth", 0.06, 60);
@@ -278,12 +387,13 @@ export function updateMonsters(dt, t, fireWaterJet) {
           for (let a = 0; a < 14; a++) {
             _v3.set(
               e.pos.x + Math.cos((a / 14) * 6.28) * 2.4,
-              0.25,
+              e.foot + 0.25,
               e.pos.z + Math.sin((a / 14) * 6.28) * 2.4,
             );
             spawnP(_v3, 2, 0xf0d488, 1.6, 0.5, -3, 2);
           }
-          if (dist < 3.8 && player.pos.y < 0.55) hurtPlayer(16);
+          if (dist < SLAM_RADIUS && Math.abs(player.pos.y - e.foot) < 0.55)
+            hurtPlayer(16);
         }
       } else if (e.state === "tired") {
         mv *= 0.3;
@@ -304,8 +414,17 @@ export function updateMonsters(dt, t, fireWaterJet) {
         }
       }
       if (best) {
-        best.hp = Math.min(best.maxHp, best.hp + 14 + S.wave * 2);
+        best.hp = Math.min(
+          best.maxHp,
+          best.hp + 14 + enemyScaleWave(S.wave, false) * 2,
+        );
         e.healCd = 3.4;
+        // Trace the source of the heal back to the Shaman.
+        for (let i = 1; i < 16; i++) {
+          _v3.lerpVectors(e.pos, best.pos, i / 16);
+          _v3.y += 1 + Math.sin((i * Math.PI) / 16);
+          spawnP(_v3, 2, 0x7dffb1, 0.24, 0.6, -0.5, 0.5);
+        }
         _v3.copy(best.pos);
         _v3.y += 1;
         spawnP(_v3, 14, 0x4ade80, 1.6, 0.7, 1.5, 2.2);
@@ -315,57 +434,56 @@ export function updateMonsters(dt, t, fireWaterJet) {
         beep(980, 0.12, "sine", 0.04, 220);
       } else e.healCd = 0.8;
     }
-    if ((e.kind === 2 || e.kind === 7) && dist < stopAt - 3.5) {
+    if (ranged && dist < stopAt - 3.5) {
       mx = -dx;
       mz = -dz;
       mv *= 0.85;
-    } // ranged types back off
+    } else if (ranged && dist <= stopAt) {
+      // Orbit instead of firing indefinitely into the same cover.
+      mx = -dz * e.side;
+      mz = dx * e.side;
+      mv *= 0.68;
+    }
     if (
       dist > stopAt ||
+      (!e.boss && player.onGround && player.pos.y - e.foot > 1.15 * e.s) ||
       e.state === "dash" ||
       e.state === "retreat" ||
-      ((e.kind === 2 || e.kind === 7) && dist < stopAt - 3.5)
+      ranged
     ) {
       e.pos.x += mx * mv * dt;
       e.pos.z += mz * mv * dt;
     }
-    // separation (alloc-free)
-    for (const o of enemies) {
-      if (o === e || o.dead) continue;
-      _v2.copy(e.pos).sub(o.pos);
-      _v2.y = 0;
-      const d2 = _v2.lengthSq();
-      if (d2 < 1.44 && d2 > 0.0001) {
-        const d = Math.sqrt(d2);
-        e.pos.addScaledVector(_v2.normalize(), (1.2 - d) * dt * 2);
+    // Never move a telegraph after committing to it.
+    if (!e.boss && e.state !== "windup" && e.burstTimer < 0)
+      for (const o of enemies) {
+        if (o === e || o.dead) continue;
+        _v2.copy(e.pos).sub(o.pos);
+        _v2.y = 0;
+        const d2 = _v2.lengthSq();
+        const gap = 0.64 * (e.s + o.s);
+        if (d2 < gap * gap && d2 > 0.0001) {
+          const d = Math.sqrt(d2);
+          e.pos.addScaledVector(_v2.normalize(), (gap - d) * dt * 2);
+        }
       }
-    }
     e.pos.x = clamp(e.pos.x, -53, 53);
     e.pos.z = clamp(e.pos.z, -41, 20);
-    // props are solid for monsters too; if one blocks the way, slide along it toward whichever side heads for the player
-    if (resolveCollision(e.pos, 0.55 * e.s, _en) && mv > 0) {
-      const sd = -_en.z * mx + _en.x * mz;
-      if (Math.abs(sd) > 0.25) e.side = sd > 0 ? 1 : -1;
-      e.pos.x += -_en.z * e.side * mv * dt * 0.9;
-      e.pos.z += _en.x * e.side * mv * dt * 0.9;
-      resolveCollision(e.pos, 0.55 * e.s);
-    }
-    e.g.rotation.y = Math.atan2(
-      e.state === "dash" ? e.dashX : dx,
-      e.state === "dash" ? e.dashZ : dz,
-    );
+    moveEnemy(e, mx, mz, mv, dt);
+    const locked = e.kind === 3 && (e.state === "dash" || e.state === "windup");
+    e.g.rotation.y = Math.atan2(locked ? e.dashX : dx, locked ? e.dashZ : dz);
     e.g.position.y =
       Math.abs(Math.sin(e.phase)) * 0.14 +
       e.lift +
+      e.foot +
       Math.max(-0.45, bedY(e.pos.x, e.pos.z) * 0.8);
     e.g.scale.setScalar(
       e.s *
         (1 + Math.sin(e.phase * 2) * 0.03) *
-        (0.78 + 0.22 * (e.hp / e.maxHp)) *
+        (e.boss ? 1 : 0.78 + 0.22 * (e.hp / e.maxHp)) *
         e.boost,
     );
-    e.hpBar.scale.x = Math.max(0, e.hp / e.maxHp);
-    e.hpBar.position.x = -(1 - Math.max(0, e.hp / e.maxHp)) * 0.43; // bars face +Z local; monster faces player, so bars face camera
+    updateHealthBar(e);
     if (Math.random() < 0.18) {
       _v3.set(
         e.pos.x + rand(-0.3, 0.3),
@@ -375,20 +493,27 @@ export function updateMonsters(dt, t, fireWaterJet) {
       spawnP(_v3, 1, e.kind === 7 ? 0x4ade80 : e.def.body, 0.5, 0.5, 2.5, 1.5);
     }
     // attacks
-    let attacked = false;
-    if (
-      e.kind !== 4 &&
-      e.state !== "windup" &&
+    let attacked = e.state === "attack";
+    const inReach =
       dist < 1.7 * e.s &&
-      e.atkCd <= 0
-    ) {
-      e.atkCd = 0.85;
-      attacked = true;
-      hurtPlayer(e.def.dmg);
-      _v3.copy(player.pos);
-      _v3.y += 1.1;
-      spawnP(_v3, 12, 0x38bdf8, 2, 0.45, -3, 2);
+      player.pos.y - e.foot < 1.15 * e.s &&
+      player.pos.y - e.foot > -1.2;
+    if (e.state === "windup" || e.state === "attack" || e.state === "tired") {
+      e.strikeT = 0;
+    } else if (e.kind !== 4 && e.atkCd <= 0) {
+      if (e.state === "dash" || e.strikeT > 0) {
+        e.strikeT = Math.max(0, e.strikeT - dt);
+        if (e.strikeT === 0 && inReach) {
+          e.atkCd = 0.85;
+          attacked = true;
+          hurtPlayer(e.def.dmg);
+          _v3.copy(player.pos);
+          _v3.y += 1.1;
+          spawnP(_v3, 12, 0x38bdf8, 2, 0.45, -3, 2);
+        }
+      } else if (inReach) e.strikeT = STRIKE_DELAY;
     }
+    telegraph(e);
     if (e.kind === 2) {
       // JETTER: single shots, burst of 3 on wave 5
       if (e.burstLeft > 0) {
@@ -408,17 +533,17 @@ export function updateMonsters(dt, t, fireWaterJet) {
     }
     // The creature animates itself from the same state the AI uses: windup
     // covers the Brute/Surfer telegraphs and the Gusher's pre-burst swell.
-    e.creature.update(dt, t, {
-      state: attacked
-        ? "attack"
-        : e.state === "windup" || e.burstTimer >= 0
-          ? "windup"
-          : mv > 0.1
-            ? "walk"
-            : "idle",
-      speed: mv,
-      inSea: inWater,
-    });
+    const aiming = e.kind === 2 && e.shootCd < 0.55 && dist < 27 && dist > 4;
+    e.pose.state = attacked
+      ? "attack"
+      : e.state === "windup" || e.burstTimer >= 0 || e.strikeT > 0 || aiming
+        ? "windup"
+        : mv > 0.1
+          ? "walk"
+          : "idle";
+    e.pose.speed = mv;
+    e.pose.inSea = inWater;
+    e.creature.update(dt, t, e.pose);
   }
 
   return alive;

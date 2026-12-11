@@ -33,27 +33,18 @@ const points = new THREE.Points(
   }),
 );
 points.frustumCulled = false;
-/**
- * @typedef {object} Particle
- * @property {number} life
- * @property {number} max
- * @property {number} vx
- * @property {number} vy
- * @property {number} vz
- * @property {number} g gravity
- * @property {number} r
- * @property {number} gg
- * @property {number} b
- * @property {number} [i] slot in the position and color buffers, set on first spawn
- */
-/** @type {Particle[]} */
-const parts = [];
-for (let i = 0; i < PMAX; i++) {
-  parts.push({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, g: 0, r: 1, gg: 1, b: 1 });
-  pPos[i * 3 + 1] = -50;
-}
-let pIdx = 0;
+// Dense live prefix. Each particle uses 5 floats of motion data, and the GPU
+// draws only that prefix. On expiry the last live slot fills the gap.
+const lifeLeft = new Float32Array(PMAX);
+const acceleration = new Float32Array(PMAX);
+const velocity = new Float32Array(PMAX * 3);
+let count = 0,
+  overwrite = 0;
 let colorDirty = false;
+export function resetParts() {
+  count = overwrite = 0;
+  pGeo.setDrawRange(0, 0);
+}
 const _pCol = new THREE.Color();
 /**
  * @param {THREE.Vector3} pos
@@ -67,59 +58,53 @@ const _pCol = new THREE.Color();
 function spawnP(pos, n, color, spd = 2.5, life = 0.6, grav = -4, up = 1.8) {
   const c = _pCol.set(color);
   for (let k = 0; k < n; k++) {
-    const idx = pIdx;
-    const p = parts[idx];
-    pIdx = (pIdx + 1) % PMAX;
-    p.life = p.max = life * rand(0.6, 1.2);
-    p.g = grav;
-    p.i = idx;
-    pPos[idx * 3] = pos.x;
-    pPos[idx * 3 + 1] = pos.y;
-    pPos[idx * 3 + 2] = pos.z;
-    p.vx = rand(-spd, spd);
-    p.vy = rand(0, up);
-    p.vz = rand(-spd, spd);
-    p.r = c.r;
-    p.gg = c.g;
-    p.b = c.b;
-    pCol[idx * 3] = c.r;
-    pCol[idx * 3 + 1] = c.g;
-    pCol[idx * 3 + 2] = c.b;
+    const idx = count < PMAX ? count++ : overwrite;
+    if (count === PMAX) overwrite = (overwrite + 1) % PMAX;
+    const i = idx * 3;
+    lifeLeft[idx] = life * rand(0.6, 1.2);
+    acceleration[idx] = grav;
+    pos.toArray(pPos, i);
+    velocity[i] = rand(-spd, spd);
+    velocity[i + 1] = rand(0, up);
+    velocity[i + 2] = rand(-spd, spd);
+    c.toArray(pCol, i);
   }
   colorDirty = true;
 }
 /** @param {number} dt */
 function updateParts(dt) {
-  let any = false;
-  for (const p of parts) {
-    if (p.life <= 0) continue;
-    any = true;
-    p.life -= dt;
-    const i = p.i;
-    if (i == null) continue;
-    if (p.life <= 0) {
-      pPos[i * 3 + 1] = -50;
+  if (!count) return;
+  for (let idx = count - 1; idx >= 0; idx--) {
+    const i = idx * 3;
+    lifeLeft[idx] -= dt;
+    if (lifeLeft[idx] <= 0) {
+      const last = --count;
+      if (last === idx) continue;
+      lifeLeft[idx] = lifeLeft[last];
+      acceleration[idx] = acceleration[last];
+      const j = 3 * last;
+      velocity.copyWithin(i, j, j + 3);
+      pPos.copyWithin(i, j, j + 3);
+      pCol.copyWithin(i, j, j + 3);
+      colorDirty = true;
       continue;
     }
-    p.vy += p.g * dt;
-    pPos[i * 3] += p.vx * dt;
-    pPos[i * 3 + 1] += p.vy * dt;
-    pPos[i * 3 + 2] += p.vz * dt;
-    if (pPos[i * 3 + 1] < 0.03) {
-      pPos[i * 3 + 1] = 0.03;
-      p.vy *= -0.3;
+    velocity[i + 1] += acceleration[idx] * dt;
+    for (let k = i; k < i + 3; k++) pPos[k] += velocity[k] * dt;
+    if (pPos[i + 1] < 0.03) {
+      pPos[i + 1] = 0.03;
+      velocity[i + 1] *= -0.3;
     }
   }
-  if (any) {
-    pGeo.attributes.position.needsUpdate = true;
-    if (colorDirty) {
-      pGeo.attributes.color.needsUpdate = true;
-      colorDirty = false;
-    }
+  pGeo.setDrawRange(0, count);
+  pGeo.attributes.position.needsUpdate = true;
+  if (colorDirty) {
+    pGeo.attributes.color.needsUpdate = true;
+    colorDirty = false;
   }
 }
-
 export function initParticles() {
+  resetParts();
   scene.add(points);
 }
 export { spawnP, updateParts };

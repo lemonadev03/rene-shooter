@@ -18,7 +18,7 @@ export const HEAT_RAY_THICKNESS = 0.025;
 /** Random aim spread per axis while aiming down the sights (unit direction offset). */
 export const HEAT_RAY_SPREAD_AIMED = 0.012;
 /** Random aim spread per axis from the hip (unit direction offset). */
-export const HEAT_RAY_SPREAD_HIP = 0.035;
+export const HEAT_RAY_SPREAD_HIP = 0.019;
 /** Time between heat ray damage ticks (s). */
 export const HEAT_RAY_COOLDOWN = 0.055;
 /** Time between heat ray damage ticks with Rapid Ray active (s). */
@@ -28,9 +28,9 @@ export const HEAT_RAY_COST = 1.1;
 /** Charge spent per heat ray tick with Rapid Ray active (% charge). */
 export const HEAT_RAY_COST_RAPID = 0.55;
 /** Damage per heat ray tick (HP). */
-export const HEAT_RAY_DAMAGE = 7;
+export const HEAT_RAY_DAMAGE = 9;
 /** Damage per heat ray tick with Mega Heat active (HP). */
-export const HEAT_RAY_DAMAGE_MEGA = 14;
+export const HEAT_RAY_DAMAGE_MEGA = 18;
 
 /** Distance ahead of the camera where the sponge burst converges (m). */
 export const SPONGE_AIM_DISTANCE = 42;
@@ -83,3 +83,10 @@ export const WATER_JET_DAMAGE = 11;
 export const WATER_JET_TARGET_HEIGHT = 1.1;
 /** Squared distance from the target point that counts as a hit (m²). */
 export const WATER_JET_HIT_RADIUS_SQ = 0.56;
+
+/** Solar charge restored for a direct kill (%). */
+export const CHARGE_PER_KILL = 9;
+/** Lifeline healing for a direct kill (HP). */
+export const VAMP_HEAL = 8;
+/** Solar Flare damage multiplier (unitless). */
+export const FLARE_MULT = 1.35;

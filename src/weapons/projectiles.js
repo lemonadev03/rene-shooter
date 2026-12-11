@@ -16,11 +16,15 @@ import { spawnP } from "../vfx/particles.js";
 import { damageEnemy } from "../enemies/monsters.js";
 import { hurtPlayer } from "../player/controller.js";
 import { getMuzzleWorldPosition } from "./viewmodel.js";
-import { emit } from "../core/events.js";
+import { on, emit } from "../core/events.js";
+import { MAX_HP, MAX_CHARGE } from "../config/session.js";
 import { setHeatBeamTarget } from "../vfx/beam.js";
 import { spawnImpact } from "../vfx/impacts.js";
 import {
   WEAPON_HEAT_RAY,
+  CHARGE_PER_KILL,
+  FLARE_MULT,
+  VAMP_HEAL,
   EMPTY_CHARGE_COOLDOWN,
   HEAT_RAY_RANGE,
   HEAT_RAY_THICKNESS,
@@ -66,8 +70,14 @@ const _v3 = new THREE.Vector3();
 const _spread = new THREE.Vector3();
 const _impact = new THREE.Vector3();
 let wasFiring = false;
+on("kill", () => {
+  if (S.mode !== "play") return;
+  S.water = Math.min(MAX_CHARGE, S.water + CHARGE_PER_KILL);
+  if (S.perks.vamp) S.hp = Math.min(MAX_HP, S.hp + VAMP_HEAL);
+});
 
 // Resolve the camera ray before drawing from the muzzle, so the crosshair owns the hit.
+const trace = { enemy: null, type: null };
 function traceHeatRay() {
   const origin = camera.position;
   let distance = HEAT_RAY_RANGE,
@@ -83,10 +93,10 @@ function traceHeatRay() {
   for (const e of enemies) {
     if (e.dead) continue;
     const x = origin.x - e.pos.x,
-      y = origin.y - (e.pos.y + 0.7 * e.s),
+      y = origin.y - (e.pos.y + (e.boss ? 1 : 0.7) * e.s),
       z = origin.z - e.pos.z,
       projection = x * _dir.x + y * _dir.y + z * _dir.z,
-      c = x * x + y * y + z * z - (0.8 * e.s) ** 2,
+      c = x * x + y * y + z * z - ((e.boss ? 1.15 : 0.8) * e.s) ** 2,
       discriminant = projection * projection - c;
     if (discriminant < 0) continue;
     const t = c <= 0 ? 0 : -projection - Math.sqrt(discriminant);
@@ -112,7 +122,9 @@ function traceHeatRay() {
     enemy = null;
     type = "prop";
   }
-  return { enemy, type };
+  trace.enemy = enemy;
+  trace.type = type;
+  return trace;
 }
 const spongeGeo = new THREE.BoxGeometry(0.3, 0.22, 0.3),
   spongeMat = new THREE.MeshStandardMaterial({
@@ -133,14 +145,19 @@ const fireGeo = new THREE.SphereGeometry(0.18, 10, 10),
 // mesh pools: avoid alloc/GC churn at ~18 shots/sec
 const _jetPool = [],
   _sPool = [];
-function _getMesh(pool, geo, mat) {
-  const m = pool.pop() || new THREE.Mesh(geo, mat);
-  scene.add(m);
-  return m;
+function takeShot(pool, geo, mat) {
+  const shot = pool.pop() || {
+    m: new THREE.Mesh(geo, mat),
+    v: new THREE.Vector3(),
+    owner: null,
+  };
+  scene.add(shot.m);
+  return shot;
 }
-function _freeMesh(pool, m) {
-  scene.remove(m);
-  pool.push(m);
+function releaseShot(pool, shot) {
+  scene.remove(shot.m);
+  shot.owner = null;
+  pool.push(shot);
 }
 function shoot(dt) {
   player.fireCd -= dt;
@@ -155,13 +172,15 @@ function shoot(dt) {
   const rapid = S.pu.rapid > 0,
     mega = S.pu.power > 0;
   const cost =
-    S.weapon === WEAPON_HEAT_RAY
+    (S.perks.reserve ? 0.5 : 1) *
+    (S.weapon === WEAPON_HEAT_RAY
       ? rapid
         ? HEAT_RAY_COST_RAPID
         : HEAT_RAY_COST
       : rapid
         ? SPONGE_COST_RAPID
-        : SPONGE_COST;
+        : SPONGE_COST);
+  const power = S.perks.flare ? FLARE_MULT : 1;
   // Keep the ribbon attached to the current aim between damage ticks.
   if (S.weapon === WEAPON_HEAT_RAY && player.fireCd > 0 && S.water >= cost) {
     camera.getWorldDirection(_dir).add(_spread).normalize();
@@ -206,7 +225,7 @@ function shoot(dt) {
     setHeatBeamTarget(_impact);
     if (type) spawnImpact(type, _impact);
     if (enemy) {
-      const dmg = mega ? HEAT_RAY_DAMAGE_MEGA : HEAT_RAY_DAMAGE;
+      const dmg = power * (mega ? HEAT_RAY_DAMAGE_MEGA : HEAT_RAY_DAMAGE);
       damageEnemy(enemy, dmg, _impact);
       emit("hit", { pos: _impact, enemy, dmg, killed: enemy.dead });
       if (enemy.dead) emit("kill", { pos: _impact, enemy });
@@ -219,24 +238,20 @@ function shoot(dt) {
     S.water = Math.max(0, S.water - cost);
     S.shake = Math.max(S.shake, SPONGE_SHAKE);
     for (let i = 0; i < SPONGE_COUNT; i++) {
-      const m = _getMesh(_sPool, spongeGeo, spongeMat);
+      const shot = takeShot(_sPool, spongeGeo, spongeMat);
+      const { m, v } = shot;
       m.scale.setScalar(mega ? SPONGE_SCALE_MEGA : SPONGE_SCALE);
       m.rotation.set(rand(0, 3), rand(0, 3), 0);
       m.position.copy(_tip);
-      const v = _dir.clone();
+      v.copy(_dir);
       v.x += rand(-SPONGE_SPREAD_SIDE, SPONGE_SPREAD_SIDE);
       v.y += rand(-SPONGE_SPREAD_DOWN, SPONGE_SPREAD_UP);
       v.z += rand(-SPONGE_SPREAD_SIDE, SPONGE_SPREAD_SIDE);
       v.normalize().multiplyScalar(SPONGE_SPEED);
-      bullets.push({
-        m,
-        v,
-        life: SPONGE_LIFE,
-        dmg: mega ? SPONGE_DAMAGE_MEGA : SPONGE_DAMAGE,
-        r: mega ? SPONGE_RADIUS_MEGA : SPONGE_RADIUS,
-        pool: _sPool,
-        spin: 1,
-      });
+      shot.life = SPONGE_LIFE;
+      shot.dmg = power * (mega ? SPONGE_DAMAGE_MEGA : SPONGE_DAMAGE);
+      shot.r = mega ? SPONGE_RADIUS_MEGA : SPONGE_RADIUS;
+      bullets.push(shot);
     }
     noiseHit(0.16, 0.08, 700);
     beep(220, 0.1, "sine", 0.05, -100);
@@ -244,18 +259,21 @@ function shoot(dt) {
 }
 
 function fireWaterJet(e) {
-  const m = _getMesh(_jetPool, fireGeo, fireMat);
+  const shot = takeShot(_jetPool, fireGeo, fireMat);
+  const { m, v } = shot;
   _v3.copy(e.pos);
   _v3.y += 1.0 * e.s;
   m.position.copy(_v3);
-  const v = player.pos.clone();
+  v.copy(player.pos);
   v.y += WATER_JET_TARGET_HEIGHT;
   v.sub(_v3).normalize().multiplyScalar(WATER_JET_SPEED);
   // slight lead so strafing matters but shots threaten
   v.x += player.vel.x * WATER_JET_LEAD;
   v.z += player.vel.z * WATER_JET_LEAD;
   v.normalize().multiplyScalar(WATER_JET_SPEED);
-  waterJets.push({ m, v, life: WATER_JET_LIFE });
+  shot.life = WATER_JET_LIFE;
+  shot.owner = e.boss ? e : null;
+  waterJets.push(shot);
   beep(320, 0.14, "sawtooth", 0.035, -160);
 }
 
@@ -289,7 +307,7 @@ export function updateProjectiles(dt, _frame) {
       spawnP(b.m.position, 4, 0x7dd3fc, 1.4, 0.35, -4, 1.4);
       dead = true;
     }
-    if (b.spin) {
+    {
       b.m.rotation.x += dt * 9;
       b.m.rotation.y += dt * 7;
     }
@@ -299,9 +317,9 @@ export function updateProjectiles(dt, _frame) {
       for (const e of enemies) {
         if (e.dead) continue;
         const dx = b.m.position.x - e.pos.x,
-          dy = b.m.position.y - (e.pos.y + 0.7 * e.s),
+          dy = b.m.position.y - (e.pos.y + (e.boss ? 1 : 0.7) * e.s),
           dz = b.m.position.z - e.pos.z,
-          rr = 0.8 * e.s + b.r;
+          rr = (e.boss ? 1.15 : 0.8) * e.s + b.r;
         if (dx * dx + dy * dy + dz * dz < rr * rr) {
           damageEnemy(e, b.dmg, b.m.position);
           emit("hit", {
@@ -316,13 +334,19 @@ export function updateProjectiles(dt, _frame) {
         }
       }
     if (dead) {
-      _freeMesh(b.pool, b.m);
+      releaseShot(_sPool, b);
       bullets.splice(i, 1);
     }
   }
-  // --- water jets ---
+  // Stasis stops hostile jets in flight, including their lifespan.
+  if (S.stasis > 0) return;
   for (let i = waterJets.length - 1; i >= 0; i--) {
     const b = waterJets[i];
+    if (b.owner?.dead) {
+      releaseShot(_jetPool, b);
+      waterJets.splice(i, 1);
+      continue;
+    }
     b.life -= dt;
     const fx0 = b.m.position.x,
       fy0 = b.m.position.y,
@@ -349,34 +373,41 @@ export function updateProjectiles(dt, _frame) {
     } // solid prop: spit splashes
     _v1.copy(player.pos);
     _v1.y += WATER_JET_TARGET_HEIGHT;
-    if (b.m.position.distanceToSquared(_v1) < WATER_JET_HIT_RADIUS_SQ) {
+    if (
+      !dead &&
+      b.m.position.distanceToSquared(_v1) < WATER_JET_HIT_RADIUS_SQ
+    ) {
       hurtPlayer(WATER_JET_DAMAGE);
       spawnP(b.m.position, 10, 0x38bdf8, 2, 0.4, -3, 2);
       dead = true;
     }
     if (dead) {
-      _freeMesh(_jetPool, b.m);
+      releaseShot(_jetPool, b);
       waterJets.splice(i, 1);
     }
   }
 }
 export function resetProjectiles() {
   wasFiring = false;
-  bullets.forEach((b) => _freeMesh(b.pool, b.m));
+  bullets.forEach((b) => releaseShot(_sPool, b));
   bullets.length = 0;
-  waterJets.forEach((b) => _freeMesh(_jetPool, b.m));
+  waterJets.forEach((b) => releaseShot(_jetPool, b));
   waterJets.length = 0;
 }
 // Hands the loading step one pooled mesh of each kind so their materials compile
 // before the first shot; returnWarmupMeshes puts them back in the pools.
+let warmupShots;
 function takeWarmupMeshes() {
-  return [
-    _getMesh(_jetPool, fireGeo, fireMat),
-    _getMesh(_sPool, spongeGeo, spongeMat),
+  warmupShots = [
+    takeShot(_jetPool, fireGeo, fireMat),
+    takeShot(_sPool, spongeGeo, spongeMat),
   ];
+  return warmupShots.map((shot) => shot.m);
 }
-function returnWarmupMeshes([fire, sponge]) {
-  _freeMesh(_jetPool, fire);
-  _freeMesh(_sPool, sponge);
+function returnWarmupMeshes() {
+  const [fire, sponge] = warmupShots;
+  warmupShots = null;
+  releaseShot(_jetPool, fire);
+  releaseShot(_sPool, sponge);
 }
 export { shoot, fireWaterJet, takeWarmupMeshes, returnWarmupMeshes };

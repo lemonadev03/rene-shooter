@@ -3,6 +3,7 @@ import { scene } from "../core/state.js";
 import { MON } from "../config/monsters.js";
 import { maxAliveByKind } from "./waveComposition.js";
 import { createWaterCreature } from "./waterCreature.js";
+import { makeUndertowRig } from "./undertow.js";
 import { quality } from "../core/quality.js";
 
 // Marks where a monster glows; updateMonsterLights copies it into a shared light slot.
@@ -16,12 +17,40 @@ function makeGlow(color, intensity, distance) {
 // waterCreature.js (CREATURES uses the same names and body scales as MON).
 // The creature owns its look and animation (pose, morphs, spray, Coral armor,
 // rain cloud); this module adds the game-facing parts: glow anchor, HP bar,
-// shadows and pooling. Hitboxes stay analytic in the weapons code (0.8 * s),
-// so the swap changes nothing the AI or aiming depends on.
+// shadows and pooling. Stage with telegraphs and the Undertow rig visible
+// for warmup, then select the appropriate variant on spawn.
+const barBack = new THREE.PlaneGeometry(0.9, 0.11);
+const barFill = new THREE.PlaneGeometry(0.86, 0.07);
+const trackMat = new THREE.MeshBasicMaterial({
+  color: 0x071126,
+  transparent: true,
+  opacity: 0.75,
+  side: THREE.DoubleSide,
+});
+const healthMat = new THREE.MeshBasicMaterial({
+  color: 0xff5533,
+  side: THREE.DoubleSide,
+});
+const shieldMat = new THREE.MeshBasicMaterial({
+  color: 0x44faff,
+  side: THREE.DoubleSide,
+});
+const ring = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2);
+const lane = new THREE.PlaneGeometry(1.3, 4.6)
+  .rotateX(-Math.PI / 2)
+  .translate(0, 0, 2.3);
+const warningMat = new THREE.MeshBasicMaterial({
+  color: 0xff3855,
+  transparent: true,
+  opacity: 0.88,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+});
+
 function createMonster(kind) {
   const def = MON[kind];
   const s = def.s;
-  const creature = createWaterCreature(kind);
+  const creature = createWaterCreature(kind, { pooled: true });
   const g = creature.group;
   // The water body (physical), reef armor and rain cloud (standard) cast
   // shadows like the old primitive parts did; the wet disc and spray do not.
@@ -58,31 +87,49 @@ function createMonster(kind) {
   // HP bar floats just above the sculpture (group is scaled by s, so divide
   // the measured top back into local units).
   const topY = new THREE.Box3().setFromObject(g).max.y / s + 0.18;
-  const hpBarBg = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.9, 0.11),
-    new THREE.MeshBasicMaterial({
-      color: 0x000000,
-      transparent: true,
-      opacity: 0.55,
-      side: THREE.DoubleSide,
-    }),
-  );
+  const hpBarBg = new THREE.Mesh(barBack, trackMat);
   hpBarBg.position.y = topY;
   g.add(hpBarBg);
-  const hpBar = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.86, 0.07),
-    new THREE.MeshBasicMaterial({ color: 0xff5533, side: THREE.DoubleSide }),
-  );
+  const hpBar = new THREE.Mesh(barFill, healthMat);
   hpBar.position.set(0, topY, 0.01);
   g.add(hpBar);
+  const tell = new THREE.Mesh(kind === 3 ? lane : ring, warningMat);
+  tell.userData.excludeFromAO = true;
+  g.add(tell);
+  const undertow = kind === 1 ? makeUndertowRig(g) : null;
   // The light-slot count is derived from MON[].glow, so the flag must match the anchor.
   if (Boolean(glow) !== Boolean(def.glow)) {
     throw new Error(
       `MON[${kind}].glow is ${Boolean(def.glow)} but the builder ${glow ? "calls" : "never calls"} makeGlow`,
     );
   }
-  return { g, creature, hpBar, s, glow, fx, casters };
+  return { g, creature, hpBar, hpBarBg, tell, undertow, s, glow, fx, casters };
 }
+export function prepareMonster(e) {
+  e.tell.visible = false;
+  e.hpBar.material = e.shieldHp > 0 ? shieldMat : healthMat;
+  e.hpBar.visible = e.hpBarBg.visible = !e.boss;
+  if (e.undertow) {
+    e.undertow.rig.visible = e.boss;
+    for (const wave of e.undertow.waves) wave.visible = false;
+    e.creature.face.visible = !e.boss;
+    const glow = e.glow.userData.glow;
+    glow.color = e.boss ? 0x3cfff4 : 0x38bdf8;
+    glow.intensity = e.boss ? 18 : 5;
+    glow.distance = e.boss ? 11 : 7;
+    e.g.scale.setScalar(e.s);
+  }
+}
+
+export function updateHealthBar(e) {
+  if (e.boss) return;
+  const shield = e.shieldHp > 0;
+  const f = shield ? e.shieldHp / e.maxShield : e.hp / e.maxHp;
+  e.hpBar.material = shield ? shieldMat : healthMat;
+  e.hpBar.scale.x = f;
+  e.hpBar.position.x = -(1 - f) * 0.43;
+}
+
 // On the low tier the spray/wet shader meshes, the shadow pass over the
 // sculpted bodies and the transmission pass (a second full scene render per
 // frame) are the difference between playable and not on weak GPUs (and on

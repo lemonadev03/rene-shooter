@@ -1,3 +1,4 @@
+import { loadingStage } from "./assets.js";
 import { $ } from "./utils.js";
 import * as THREE from "three";
 import { scene, camera, state } from "./state.js";
@@ -91,6 +92,7 @@ export async function initializeRendering({ stage } = {}) {
   const deltas = [];
   let previousFrame = await new Promise(requestAnimationFrame);
   for (let i = 0; i < 32; i++) {
+    if (i % 4 === 0) loadingStage(60 + i / 2, "Tuning graphics");
     post.render(1 / 120);
     const now = await new Promise(requestAnimationFrame);
     if (i >= 8) deltas.push(now - previousFrame);
@@ -101,6 +103,7 @@ export async function initializeRendering({ stage } = {}) {
   setScale(qualityCap());
   // Stage every object that first appears during play, compile its programs, and run
   // the real passes (shadow, GTAO, post) over it so nothing compiles mid-wave.
+  loadingStage(78, "Preparing effects");
   const unstage = stage?.();
   // The world is rendered into a linear HDR target, not directly to the SRGB
   // canvas. Compile unseen scenery in the same color-space variant as play.
@@ -108,11 +111,13 @@ export async function initializeRendering({ stage } = {}) {
   renderer.setRenderTarget(post.composer.readBuffer);
   await renderer.compileAsync(scene, camera);
   renderer.setRenderTarget(previousTarget);
+  loadingStage(87, "Lighting the beach");
   await post.warmVariants();
   post.render(0);
   await completeGPUFrame();
   post.render(0);
   await completeGPUFrame();
+  loadingStage(94, "Getting ready");
   unstage?.();
   // Compile the selected AA/effect variant before allowing play.
   post.render(0);
@@ -161,7 +166,9 @@ export function renderFrame(dt) {
   const now = performance.now();
   const frameMs = lastFrameTime === undefined ? dt * 1000 : now - lastFrameTime;
   lastFrameTime = now;
-  if (!document.hidden && frameMs < 250) adaptResolution(frameMs);
+  // A run of slow frames still needs to lower the resolution. Cap outliers
+  // so one tab switch cannot fill the entire sampling window.
+  if (!document.hidden) adaptResolution(Math.min(100, frameMs));
   renderer.info.reset();
   const renderStart = performance.now();
   post.render(dt);

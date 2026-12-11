@@ -16,6 +16,7 @@ import {
   assetsReady,
   finishAssetRegistration,
   markRenderingReady,
+  loadingStage,
 } from "./core/assets.js";
 import { quality } from "./core/quality.js";
 import {
@@ -24,15 +25,22 @@ import {
   resetInput,
   requestPointerLock,
 } from "./core/input.js";
-import { ac, initAudio } from "./core/audio.js";
+import {
+  ac,
+  initAudio,
+  setHeatRayLoop,
+  updateAudio,
+  playCue,
+} from "./core/audio.js";
 import { initSky, updateSky } from "./world/sky.js";
-import { initBeach, updateBeach } from "./world/beach.js";
+import { initBeach, updateBeach, setArena } from "./world/beach.js";
 import { initOcean, updateOcean } from "./world/ocean.js";
 import { initPools, updatePoolsAndBeacons } from "./world/pools.js";
 import {
   updatePlayer,
   updateSurvival,
   tryJump,
+  tryDash,
   resetController,
 } from "./player/controller.js";
 import { updateCamera, updateTitleCamera, aimAt } from "./player/fpcamera.js";
@@ -57,7 +65,7 @@ import {
   pauseWaveTimers,
   resumeWaveTimers,
 } from "./enemies/waves.js";
-import { initParticles, updateParts } from "./vfx/particles.js";
+import { initParticles, updateParts, resetParts } from "./vfx/particles.js";
 import { initBeam, updateBeam } from "./vfx/beam.js";
 import { initImpacts, updateImpacts } from "./vfx/impacts.js";
 import { initHitmarker, updateHitmarker } from "./vfx/hitmarker.js";
@@ -69,6 +77,22 @@ import {
   initWeaponSlots,
   hideBanner,
 } from "./ui/hud.js";
+import { ARENAS, waveArena, FINAL_WAVE } from "./config/waves.js";
+import {
+  initCampaign,
+  showLoadout,
+  showUpgrades,
+  updateRecord,
+} from "./ui/campaign.js";
+import { initPowers, resetPowers, updatePowers } from "./player/powers.js";
+import { initAbilities, updateAbilities } from "./ui/abilities.js";
+import {
+  initScreenFX,
+  resetScreenFX,
+  updateScreenFX,
+  screenFX,
+} from "./vfx/screen.js";
+import { updateRadar } from "./ui/radar.js";
 import { stageWarmup, warmDom } from "./warmup.js";
 import {
   MAX_HP,
@@ -83,6 +107,7 @@ import {
 // Also called at the end of the frame that ended the run, so kills scored
 // after the death (a Gusher blast, other monsters in the same update) count.
 function renderEndStats() {
+  updateRecord();
   $("stScore").textContent = state.score;
   $("stWave").textContent = state.wave;
   $("stKills").textContent = state.kills;
@@ -90,38 +115,103 @@ function renderEndStats() {
 
 function gameOver(won) {
   state.mode = "end";
+  resetPowers();
+  playCue(won ? "win" : "loss");
+  if (won) screenFX("win");
+  setHeatRayLoop(false);
   resetWaves();
   resetInput();
   document.exitPointerLock?.();
+  $("endless").classList.toggle("hidden", !won);
   $("endTitle").textContent = won ? "BEACH SAVED" : "WIPED OUT";
   $("endSub").textContent = won
-    ? "Every water monster evaporated."
+    ? "Keep your upgrades and score in Endless."
     : "The water monsters took the beach.";
   renderEndStats();
   $("end").classList.remove("hidden");
   $("hud").classList.add("hidden");
 }
 
-function startGame() {
+function pause() {
+  if (state.mode !== "play") return;
+  state.mode = "pause";
+  updateAudio(0);
+  pauseWaveTimers();
+  resetInput();
+  setHeatRayLoop(false);
+  document.exitPointerLock?.();
+  showLoadout();
+  $("hud").classList.add("hidden");
+  $("pause").classList.remove("hidden");
+}
+function resume() {
+  if (state.mode !== "pause") return;
+  state.mode = "play";
+  resetInput();
+  resumeWaveTimers();
+  $("pause").classList.add("hidden");
+  $("hud").classList.remove("hidden");
+  requestPointerLock();
+}
+function clearArena() {
+  setHeatRayLoop(false);
   resetWaves();
   resetInput();
   resetController();
+  resetPowers();
+  resetScreenFX();
+  resetParts();
   hideBanner();
   enemies.forEach((e) => releaseMonster(e));
   enemies.length = 0;
   resetProjectiles();
   powerups.forEach((p) => releasePowerup(p));
   powerups.length = 0;
+  $("killFeed").replaceChildren();
+}
+
+function home() {
+  clearArena();
+  state.mode = "title";
+  updateAudio(0);
+  $("pause").classList.add("hidden");
+  $("end").classList.add("hidden");
+  $("title").classList.remove("hidden");
+}
+function travel(wave) {
+  clearArena();
+  state.arena = waveArena(wave);
+  setArena(state.arena);
+  if (wave > FINAL_WAVE) {
+    enterArena(wave);
+    return;
+  }
+  state.mode = "upgrade";
+  document.exitPointerLock?.();
+  $("hud").classList.add("hidden");
+  playCue("upgrade");
+  showUpgrades(() => enterArena(wave));
+}
+function startGame() {
+  clearArena();
+  Object.assign(state, {
+    arena: 0,
+    score: 0,
+    kills: 0,
+    perks: {},
+    weapon: START_WEAPON,
+  });
+  setArena(0);
+  enterArena(1);
+}
+function enterArena(wave) {
+  resetInput();
   Object.assign(state, {
     mode: "play",
     hp: MAX_HP,
     water: MAX_CHARGE,
-    score: 0,
-    kills: 0,
-    wave: 0,
     combo: 0,
     comboT: 0,
-    weapon: START_WEAPON,
     shake: 0,
     pu: { rapid: 0, power: 0, speed: 0, freeze: 0 },
     puSpawnT: NEW_RUN_POWERUP_TIMER,
@@ -146,35 +236,59 @@ function startGame() {
   camera.updateProjectionMatrix();
   updateCamera(0);
   updateViewmodel(1);
-  setWeapon(START_WEAPON);
+  setWeapon(state.weapon);
+  $("location").textContent = ARENAS[state.arena];
+  $("upgrade").classList.add("hidden");
   $("title").classList.add("hidden");
   $("end").classList.add("hidden");
   $("hud").classList.remove("hidden");
-  requestPointerLock();
+  if (wave <= FINAL_WAVE + 1) requestPointerLock();
   ac();
-  spawnWave(1);
+  spawnWave(wave);
+  updateRadar();
+  updateAbilities(0, true);
+  updateHud(frame, PU_TYPES, true);
 }
 
 const skyReady = initSky(renderer);
 initBeach();
 initOcean();
 initPools();
+setArena(0);
 initParticles();
+initPowers();
+initAbilities();
+initScreenFX();
 initBeam();
 initMonsterLights();
 initImpacts();
 initHitmarker();
 lifecycle.gameOver = gameOver;
-initInput({ tryJump, setWeapon });
+initInput({
+  tryJump,
+  tryDash: () => {
+    if (state.mode !== "play" || player.dashCd > 0) return;
+    tryDash();
+    screenFX("dash");
+    playCue("dash");
+  },
+  setWeapon,
+});
+initCampaign({ pause, resume, home });
 initShares();
 initWeaponSlots(setWeapon);
 $("playBtn").addEventListener("click", startGame);
+$("endless").addEventListener("click", () => travel(FINAL_WAVE + 1));
 $("againBtn").addEventListener("click", startGame);
 // The frame loop stops while the tab is hidden, so wave timers stop with it.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    if (state.mode === "play") pauseWaveTimers();
-  } else {
+    if (state.mode === "play") {
+      pauseWaveTimers();
+      setHeatRayLoop(false);
+      resetInput();
+    }
+  } else if (state.mode === "play") {
     resumeWaveTimers();
   }
 });
@@ -201,6 +315,7 @@ updateTitleCamera(0);
 updateViewmodel(0);
 initAudio();
 await initializeRendering({ stage: stageWarmup });
+loadingStage(97);
 await warmDom();
 // Play stays disabled until the HUD/title faces are in, so text never
 // reflows from the fallback font mid-load.
@@ -213,6 +328,7 @@ await Promise.all([
   document.fonts.load('800 40px "Barlow Condensed"'),
   document.fonts.load('italic 800 72px "Barlow Condensed"'),
 ]);
+loadingStage(100);
 markRenderingReady();
 
 let frame = 0;
@@ -222,6 +338,10 @@ function animate(now) {
   try {
     const dt = Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
+    // The full-screen illustration covers the canvas. Keep the GPU idle
+    // until play, and preserve the exact paused frame behind the menu.
+    if (state.mode === "title" || state.mode === "pause" || document.hidden)
+      return;
     state.time += dt;
     const t = state.time;
     updateOcean(t);
@@ -232,28 +352,33 @@ function animate(now) {
     updateBeam(dt);
     updateImpacts(dt);
     updateHitmarker(dt);
+    updateAudio(dt);
+    updateScreenFX(dt);
     if (state.mode !== "play") {
       updateTitleCamera(t);
       updateMonsterLights();
       renderFrame(dt);
       return;
     }
-    applyLookInput();
+    applyLookInput(dt);
     const sprint = updatePlayer(dt);
     updateSurvival(dt);
     updateCamera(dt, sprint);
     updateViewmodel(dt);
     shoot(dt);
     updatePowerups(dt);
+    updatePowers(dt);
+    updateAbilities(dt);
     updateProjectiles(dt, ++frame);
-    updateMonsters(dt, t, fireWaterJet);
-    const alive = updateWaves(dt, gameOver);
+    if (state.stasis <= 0) updateMonsters(dt, t, fireWaterJet);
+    updateWaves(dt, gameOver, travel);
     if (state.comboT > 0) {
       state.comboT -= dt;
       if (state.comboT <= 0) state.combo = 0;
     }
     if (state.mode === "end") renderEndStats();
-    updateHud(frame, alive, PU_TYPES);
+    updateHud(frame, PU_TYPES);
+    if (frame % 2 === 0) updateRadar();
     updateMonsterLights();
     renderFrame(dt);
   } catch (error) {

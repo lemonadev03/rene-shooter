@@ -83,6 +83,7 @@ const installKit = async (page) => {
     kit.fixture = () => {
       const { state, player, enemies, waveState } = core;
       waves.resetWaves();
+      controller.resetController();
       core.input.mouseDown = false;
       for (const enemy of enemies) monsters.releaseMonster(enemy);
       enemies.length = 0;
@@ -343,6 +344,41 @@ const desktopEffectsCreaturesSlam = (browser) =>
   withDesktopPage(browser, async (page) => {
     const group = "desktop";
 
+    await runCase(
+      group,
+      "short desktop guide opens at the top with power keys",
+      async () => {
+        const initial = page.viewportSize();
+        try {
+          await page.setViewportSize({ width: 720, height: 405 });
+          await page.locator("#title .helpBtn").click();
+          const layout = await page.locator("#guide").evaluate((dialog) => ({
+            offset: dialog.scrollTop,
+            fits: dialog.scrollHeight <= dialog.clientHeight,
+            keys: [...dialog.querySelectorAll("#powerGuide kbd")]
+              .filter((k) => k.offsetWidth)
+              .map((k) => k.textContent),
+          }));
+          assert.deepEqual(layout, {
+            offset: 0,
+            fits: true,
+            keys: ["Q", "F", "X"],
+          });
+        } finally {
+          await page.evaluate(() => document.querySelector("#guide").close());
+          await page.setViewportSize(initial);
+        }
+        const change = async (id, name) => {
+          await page.locator(id).click();
+          assert.equal(await page.locator("#level").textContent(), name);
+        };
+        await change("#easier", "Easy");
+        await change("#easier", "Hard");
+        await change("#easier", "Normal");
+        await change("#harder", "Hard");
+        await change("#easier", "Normal");
+      },
+    );
     await runCase(
       group,
       "effects stay in the scene after warm-up",
@@ -716,6 +752,123 @@ const desktopRestarts = (browser) =>
         return `${ms} ms`;
       },
     );
+    await runCase(
+      group,
+      "dash and double jump respect their limits",
+      async () => {
+        const result = await page.evaluate(() => {
+          const kit = window.__e2e;
+          kit.fixture();
+          const { player, look } = kit.core;
+          look.yaw = 0;
+          kit.controller.tryDash();
+          for (let i = 0; i < 12; i++) kit.controller.updatePlayer(1 / 60);
+          kit.controller.tryDash();
+          for (let i = 0; i < 12; i++) kit.controller.updatePlayer(1 / 60);
+          kit.controller.tryJump();
+          for (let i = 0; i < 12; i++) kit.controller.updatePlayer(1 / 60);
+          kit.controller.tryJump();
+          kit.controller.tryJump();
+          return [player.pos.z, player.jumps, player.pos.y];
+        });
+        assert.ok(Math.abs(result[0] + 4.6) < 0.01, JSON.stringify(result));
+        assert.equal(result[1], 2);
+        assert.ok(result[2] > 1);
+      },
+    );
+    await runCase(
+      group,
+      "Stasis holds targets, Surge chains and Nova clears the Brute",
+      async () => {
+        await page.evaluate(() => {
+          const kit = window.__e2e;
+          kit.fixture();
+          kit.core.look.yaw = kit.core.look.pitch = 0;
+          kit.monsters.addEnemy(1, 0, -2);
+          kit.monsters.addEnemy(0, 2, -2);
+          kit.monsters.addEnemy(0, -2, -2);
+        });
+        await page.waitForTimeout(400);
+        await page.keyboard.press("f");
+        const positions = () =>
+          page.evaluate(() =>
+            window.__game.enemies.map((e) => [e.pos.x, e.pos.z]),
+          );
+        const before = await positions();
+        await page.waitForTimeout(450);
+        assert.deepEqual(await positions(), before);
+        await page.keyboard.press("x");
+        await page.waitForFunction(
+          () => window.__game.state.kills === 2,
+          null,
+          { timeout: 8000 },
+        );
+        await page.keyboard.press("q");
+        await page.waitForFunction(
+          () => window.__game.state.kills === 3,
+          null,
+          { timeout: 8000 },
+        );
+        assert.ok(
+          await page.evaluate(() =>
+            Object.values(window.__game.state.powers).every((t) => t > 0),
+          ),
+        );
+      },
+    );
+    await runCase(
+      group,
+      "arena choices, boss phases, Endless and fresh run",
+      async () => {
+        const finishWave = (wave) =>
+          page.evaluate((n) => {
+            const { core } = window.__e2e;
+            core.state.wave = n;
+            window.__game.killAll();
+            core.waveState.clearT = 1.61;
+          }, wave);
+        await finishWave(2);
+        await startRun(page, "[data-perk=spring]");
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const { wave, arena, powers, perks } = window.__game.state;
+            return [wave, arena, perks.spring, Object.values(powers)];
+          }),
+          [3, 1, true, [0, 0, 0]],
+        );
+        await finishWave(4);
+        await startRun(page, "[data-perk=flare]");
+        await page.waitForFunction(() =>
+          window.__game.enemies.some((e) => e.boss),
+        );
+        for (const phase of [2, 3]) {
+          await page.evaluate((phase) => {
+            const boss = window.__game.enemies.find((e) => e.boss);
+            boss.hp = boss.maxHp * (phase === 2 ? 0.5 : 0.25);
+          }, phase);
+          await page.waitForFunction(
+            (phase) =>
+              window.__game.enemies.find((e) => e.boss)?.phaseIndex === phase,
+            phase,
+            { timeout: 8000 },
+          );
+        }
+        await finishWave(5);
+        await startRun(page, "#endless");
+        const snapshot = () =>
+          page.evaluate(() => {
+            const { wave, arena, perks } = window.__game.state;
+            return [wave, arena, perks];
+          });
+        assert.deepEqual(await snapshot(), [
+          6,
+          0,
+          { spring: true, flare: true },
+        ]);
+        await dieAndRestart(page);
+        assert.deepEqual(await snapshot(), [1, 0, {}]);
+      },
+    );
   });
 
 const desktopAudio = async (browser) => {
@@ -918,6 +1071,23 @@ const mobileGroup = async (browser) => {
       },
     );
 
+    await runCase(
+      group,
+      "touch power buttons cast without firing",
+      async () => {
+        await page.evaluate(() => window.__e2e.fixture());
+        await page.locator('[data-power="stasis"]').tap({ timeout: 8000 });
+        await page.locator('[data-power="nova"]').tap({ timeout: 8000 });
+        assert.ok(
+          await page.evaluate(
+            () =>
+              window.__game.state.stasis > 0 &&
+              window.__game.state.powers.nova > 0 &&
+              window.__e2e.shots.length === 0,
+          ),
+        );
+      },
+    );
     // RS-06: a look finger still down across a restart must not block new gestures.
     await runCase(
       group,
