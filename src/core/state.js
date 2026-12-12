@@ -12,6 +12,11 @@ import {
 } from "../config/session.js";
 export const state = {
   mode: "title",
+  game: "campaign",
+  runTime: 0,
+  sun: 0,
+  peak: 0,
+  aerial: 0,
   difficulty: DIFFICULTIES[1],
   perks: /** @type {Record<string, boolean>} */ ({}),
   arena: 0,

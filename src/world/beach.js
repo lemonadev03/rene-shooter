@@ -20,7 +20,6 @@ import { PIER } from "./pier.js";
 
 export { PIER };
 let bonfireFlames = [];
-let sailboats = [];
 let arenas, activeArena;
 const resortBalls = [];
 export function setArena(index) {
@@ -220,31 +219,8 @@ export function initBeach() {
     scene.add(g);
   }
   const resort = new THREE.Group();
-  // sailboats drifting on the horizon
-  sailboats = [];
-  function sailboat(x, z, sailCol, spd) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.add(box(2.6, 0.5, 0.8, mat(0xffffff, 0.5), 0, 0.15, 0));
-    const shape = new THREE.Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(0, 2.6);
-    shape.lineTo(1.5, 0.15);
-    shape.lineTo(0, 0);
-    const sail = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape),
-      mat(sailCol, 0.6, 0, { side: THREE.DoubleSide }),
-    );
-    sail.position.set(-0.1, 0.4, 0);
-    g.add(sail);
-    g.add(cyl(0.04, 0.04, 2.9, mat(0x8a6242, 0.8), -0.1, 1.8, 0, 6));
-    g.scale.setScalar(1.6);
-    resort.add(g);
-    sailboats.push({ g, spd, ph: rand(0, 6) });
-  }
-  sailboat(-55, 72, 0xff4d6d, 0.55);
-  sailboat(30, 88, 0xffd23a, -0.4);
-  sailboat(75, 64, 0xffffff, 0.33);
+  // Seed boats here to keep the palm and scatter footprints reproducible.
+  const drift = [rand(0, 6), rand(0, 6), rand(0, 6)];
   // coconut palms (photoreal, merged into three meshes in palms.js)
   const palms = createPalmBatch();
   [
@@ -394,9 +370,9 @@ export function initBeach() {
     addBox(x, z, 0.5, 0.5, 0, 1, 0, true);
   });
   mergeStaticChildren(crates);
-  arenas = buildArenas(resort, colliders.splice(shared));
+  arenas = buildArenas(resort, colliders.splice(shared), drift);
 }
-export function updateBeach(dt, t) {
+export function updateBeach(_dt, t) {
   updateSandQuality();
   updateScatterQuality();
   updatePalms(t);
@@ -405,15 +381,7 @@ export function updateBeach(dt, t) {
     o.f.scale.set(sc, sc * (1 + Math.sin(t * 13 + o.ph) * 0.18), sc);
   });
   if (activeArena?.wheel) activeArena.wheel.rotation.z = t * 0.086;
-  if (activeArena !== arenas[0]) return;
-  sailboats.forEach((s) => {
-    s.g.position.x += s.spd * dt;
-    if (s.g.position.x > 120) s.g.position.x = -120;
-    if (s.g.position.x < -120) s.g.position.x = 120;
-    s.g.position.y = Math.sin(t * 1.2 + s.ph) * 0.18;
-    s.g.rotation.z = Math.sin(t * 0.9 + s.ph) * 0.05;
-    s.g.rotation.y = s.spd > 0 ? 0.15 : Math.PI - 0.15;
-  });
+  activeArena?.animate(t);
 }
 const _bn = { x: 0, z: 0 };
 function updateBalls(dt) {

@@ -215,7 +215,7 @@ export function updatePlayer(dt) {
     iz > 0.1;
   const crouch =
     input.keys.ControlLeft || input.keys.ControlRight || input.keys.KeyC;
-  player.aiming = input.rmb || input.touchAim;
+  player.aiming = S.game !== "rush" && (input.rmb || input.touchAim);
   // slide: crouch while sprinting & grounded
   if (
     crouch &&

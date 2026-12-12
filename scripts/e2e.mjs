@@ -869,6 +869,141 @@ const desktopRestarts = (browser) =>
         assert.deepEqual(await snapshot(), [1, 0, {}]);
       },
     );
+    const returnHome = async () => {
+      if (await page.evaluate(() => window.__game.state.mode === "play"))
+        await page.keyboard.press("p");
+      await page.locator(".home:visible").click();
+    };
+    await runCase(
+      group,
+      "Sky Rush clock, launch, checkpoint splits, ghost and next course",
+      async () => {
+        await returnHome();
+        await page.locator("[data-mode=rush]").click();
+        await startRun(page, "#playBtn");
+        const snapshot = () =>
+          page.evaluate(() => {
+            const { state, rush, enemies } = window.__game;
+            return [state.arena, rush.total, rush.elapsed, enemies.length];
+          });
+        assert.deepEqual(await snapshot(), [0, 15, 0, 0]);
+        await page.keyboard.down("Shift");
+        await page.keyboard.down("w");
+        await page.waitForFunction(() => window.__game.rush.launches > 0);
+        await page.keyboard.up("w");
+        await page.keyboard.up("Shift");
+        await page.keyboard.press("p");
+        const paused = await snapshot();
+        await page.waitForTimeout(250);
+        assert.deepEqual(await snapshot(), paused);
+        await startRun(page, "#resume");
+        // Let the controller, checkpoint and results code process each crossing.
+        await page.evaluate(() => {
+          const cross = () => {
+            const { state, rush, player } = window.__game;
+            if (state.mode !== "play" || rush.finished) return;
+            player.pos.copy(rush.target);
+            player.pos.y -= 2.2;
+            player.vel.set(0, 0, 0);
+            player.vy = 0;
+            player.onGround = false;
+            requestAnimationFrame(cross);
+          };
+          cross();
+        });
+        await page.waitForSelector("#nextCourse:visible");
+        assert.match(await page.locator("#endBest").textContent(), /New best/);
+        const record = await page.evaluate(() => {
+          const key = Object.keys(localStorage).find((k) =>
+            k.startsWith("rene.rush."),
+          );
+          return JSON.parse(localStorage.getItem(key));
+        });
+        assert.equal(record.splits.length, 15);
+        assert.equal(record.splits.at(-1), record.time);
+        assert.ok(atob(record.ghost).length >= 12);
+        await startRun(page, "#againBtn");
+        await page.keyboard.down("s");
+        await page.waitForFunction(
+          () => window.__game.scene.getObjectByName("Best run").visible,
+        );
+        await page.keyboard.up("s");
+        await page.keyboard.press("p");
+        await startRun(page, "#retry");
+        assert.deepEqual(await snapshot(), [0, 15, 0, 0]);
+        await returnHome();
+        await page.locator("#harder").click();
+        await startRun(page, "#playBtn");
+        assert.deepEqual(await snapshot(), [1, 18, 0, 0]);
+      },
+    );
+    await runCase(
+      group,
+      "Boss duel, Sunfall damage, personal best and campaign reset",
+      async () => {
+        await returnHome();
+        await page.locator("[data-mode=duel]").click();
+        await startRun(page, "#playBtn");
+        await page.waitForFunction(() => window.__game.enemies[0]?.boss);
+        await page.keyboard.press("v");
+        await page.waitForFunction(
+          () => window.__game.enemies[0].hp < window.__game.enemies[0].maxHp,
+        );
+        const damage = await page.evaluate(() => {
+          const { enemies, state, killAll } = window.__game;
+          const boss = enemies[0];
+          const summary = [
+            enemies.length,
+            boss.maxHp - boss.hp,
+            state.sun,
+            state.arena,
+          ];
+          killAll();
+          window.__e2e.core.waveState.clearT = 1.61;
+          return summary;
+        });
+        assert.deepEqual(damage, [1, 330, 0, 2]);
+        await page.waitForSelector("#end:visible");
+        assert.equal(await page.locator("#endless").isVisible(), false);
+        assert.match(await page.locator("#endBest").textContent(), /New best/);
+        await returnHome();
+        await page.locator("[data-mode=campaign]").click();
+        await startRun(page, "#playBtn");
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const { game, wave, arena, sun, peak, aerial } =
+              window.__game.state;
+            return [game, wave, arena, sun, peak, aerial];
+          }),
+          ["campaign", 1, 0, 40, 0, 0],
+        );
+      },
+    );
+    await runCase(
+      group,
+      "Stasis dash shatters frozen enemies and earns Sunfall charge",
+      async () => {
+        await page.evaluate(() => {
+          const kit = window.__e2e;
+          kit.fixture();
+          kit.monsters.addEnemy(0, 0, -7);
+        });
+        await page.keyboard.press("f");
+        await page.keyboard.press("e");
+        await page.waitForFunction(
+          () => window.__game.state.kills === 1,
+          null,
+          { timeout: 8000 },
+        );
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const { sun, peak } = window.__game.state;
+            return [sun, peak];
+          }),
+          [50, 1],
+        );
+      },
+    );
   });
 
 const desktopAudio = async (browser) => {
@@ -1085,6 +1220,25 @@ const mobileGroup = async (browser) => {
               window.__game.state.powers.nova > 0 &&
               window.__e2e.shots.length === 0,
           ),
+        );
+      },
+    );
+    await runCase(
+      group,
+      "touch Sunfall casts once without firing",
+      async () => {
+        await page.evaluate(() => {
+          window.__e2e.fixture();
+          window.__game.state.sun = 100;
+          window.__e2e.monsters.addEnemy(0, 0, 2);
+        });
+        await page.locator("#sunfall").tap({ timeout: 8000 });
+        assert.deepEqual(
+          await page.evaluate(() => [
+            window.__game.state.sun,
+            window.__e2e.shots.length,
+          ]),
+          [0, 0],
         );
       },
     );

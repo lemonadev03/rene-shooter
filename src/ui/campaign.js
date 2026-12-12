@@ -2,6 +2,7 @@ import { $ } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { ARENAS, DIFFICULTIES } from "../config/waves.js";
 import { setMuted, setMusicEnabled } from "../core/audio.js";
+import { initArcade, refreshSelection, selectCourse } from "./arcade.js";
 import { iconEl } from "./icons.js";
 
 const upgrades = [
@@ -40,8 +41,10 @@ function showLevel() {
   state.difficulty = DIFFICULTIES[level];
   $("level").textContent = state.difficulty.name;
   $("best").textContent = "Best " + best().toLocaleString();
+  refreshSelection();
 }
 export function updateRecord() {
+  if (state.game !== "campaign") return;
   if (state.score > best()) {
     records.set(recordKey(), state.score);
     try {
@@ -77,13 +80,15 @@ export function showLoadout() {
   const active = upgrades.flat().filter(([key]) => state.perks[key]);
   $("loadout").textContent = [
     ARENAS[state.arena],
-    state.difficulty.name,
+    state.game === "rush" ? "Sky Rush" : state.difficulty.name,
     ...active.map(([, name]) => name),
   ].join(" · ");
 }
 export function initCampaign({ pause, resume, home }) {
+  initArcade(showLevel);
   showLevel();
   const changeLevel = (direction) => {
+    if (state.game === "rush") return selectCourse(direction);
     level = (level + direction + DIFFICULTIES.length) % DIFFICULTIES.length;
     showLevel();
   };

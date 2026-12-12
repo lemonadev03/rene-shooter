@@ -40,7 +40,23 @@ function write(id, text) {
   const el = $(id);
   if (el.textContent !== text) el.textContent = text;
 }
+function updateMobility() {
+  const cooldown = DASH_COOLDOWN * (state.perks.turbine ? 0.5 : 1);
+  $("dashBar").style.transform =
+    "scaleX(" + Math.max(0, 1 - player.dashCd / cooldown) + ")";
+  $("btnDash").classList.toggle("charging", player.dashCd > 0);
+  write(
+    "jumps",
+    jumps[Math.max(0, (state.perks.spring ? 3 : 2) - player.jumps)],
+  );
+}
+
 export function updateRadar() {
+  updateMobility();
+  if (state.game === "rush") {
+    $("boss").classList.add("hidden");
+    return;
+  }
   ctx.clearRect(-120, -120, 240, 240);
   ctx.lineWidth = 2;
   ctx.strokeStyle = "#d3f2ff80";
@@ -77,7 +93,9 @@ export function updateRadar() {
   write("enemiesLeft", count + " left");
   $("boss").classList.toggle("hidden", !boss);
   if (boss) {
-    write("phase", "Phase " + boss.phaseIndex);
+    $("boss").classList.toggle("exposed", !!boss.exposed);
+    $("windup").style.transform = "scaleX(" + (boss.windupProgress || 0) + ")";
+    write("phase", boss.exposed ? "Exposed" : "Phase " + boss.phaseIndex);
     write(
       "warning",
       state.stasis > 0
@@ -87,12 +105,4 @@ export function updateRadar() {
     $("bossHp").style.transform =
       "scaleX(" + Math.max(0, boss.hp / boss.maxHp) + ")";
   }
-  const cooldown = DASH_COOLDOWN * (state.perks.turbine ? 0.5 : 1);
-  $("dashBar").style.transform =
-    "scaleX(" + Math.max(0, 1 - player.dashCd / cooldown) + ")";
-  $("btnDash").classList.toggle("charging", player.dashCd > 0);
-  write(
-    "jumps",
-    jumps[Math.max(0, (state.perks.spring ? 3 : 2) - player.jumps)],
-  );
 }

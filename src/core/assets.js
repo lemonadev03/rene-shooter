@@ -23,6 +23,9 @@ const tips = [
   ["Nova", "Blast nearby enemies"],
   ["Stasis", "Freeze monsters and incoming jets"],
   ["Surge", "Chain lightning through a crowd"],
+  ["Sunfall", "Earn a solar strike with aerial kills"],
+  ["Sky Rush", "Sprint to follow the course. Jump onto high gates."],
+  ["Shatter", "Dash through a frozen enemy"],
   ["Dash", "Slip through a wave without taking damage"],
   ["Sun pools", "Follow the gold rings on your radar to recharge"],
 ];

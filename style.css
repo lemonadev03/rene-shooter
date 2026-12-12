@@ -111,11 +111,7 @@ button.primary:disabled{font-size:18px;cursor:wait}
 .utility button:hover{background:var(--blue)}
 .deck{position:relative;display:flex;align-items:center;justify-content:space-between;padding:clamp(14px,3.3vh,46px) 6vw max(18px,4vh,env(safe-area-inset-bottom));background:repeating-linear-gradient(115deg,#ffffff04 0 2px,transparent 2px 10px),linear-gradient(110deg,#0f3576,#081939 84%)}
 .deck::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:1.8vw;background:linear-gradient(to bottom right,transparent 0 48%,#56dcff 49% 54%,#103574 55%,#081939);pointer-events:none}
-.route,.launch{display:flex;align-items:center;justify-content:center}
-.route{width:46vw;max-width:720px}
-.route div{display:grid;justify-items:center;gap:6px;font:italic 800 clamp(14px,1.52vw,26px) var(--f-num);text-transform:uppercase;white-space:nowrap}
-.route svg{width:clamp(42px,4.5vw,74px);border:2px solid white;border-radius:50%;box-shadow:0 4px #031534}
-.route i{flex:1;min-width:18px;height:3px;margin:0 -.8vw 1.8em;background:repeating-linear-gradient(to right,#62d6ff 0 8px,transparent 8px 13px)}
+.modes,.launch{display:flex;align-items:center;justify-content:center}
 .launch{gap:3vw}
 .setting{display:grid;justify-items:center;gap:3px}
 #difficulty{display:flex;align-items:center;font:italic 800 clamp(20px,2vw,34px) var(--f-num);text-transform:uppercase}
@@ -189,8 +185,6 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  .deck{padding-left:3vw;padding-right:3vw}
  .launch{gap:2vw}
  #playBtn{width:23vw;min-width:160px}
- .route{width:48vw}
- .route div{font-size:13px}
  .utility{top:10px;left:10px}
  .utility button{padding:8px 11px;font-size:13px}
  #banner{top:20%}
@@ -246,15 +240,11 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  .art h1{clip-path:none;width:auto;height:auto;bottom:10px;left:7vw;transform:rotate(-5deg);font-size:min(14vw,9vh);line-height:.84;text-shadow:0 4px #083985,0 7px var(--navy);padding-bottom:10px}
  .art h1 span{color:var(--gold)}
  .deck{flex-direction:column;gap:3vh;padding:3vh 4vw max(3vh,env(safe-area-inset-bottom))}
- .route,.launch{width:92vw;max-width:540px;justify-content:space-around}
- .route div{font-size:clamp(13px,3.4vw,19px)}
- .route i{margin:0 0 1.6em}
+ .modes,.launch{width:92vw;max-width:540px;justify-content:space-around}
  #playBtn{width:48vw;max-width:260px}
 }
 @media(max-height:500px) and (min-width:641px){
  .deck{padding:9px 3vw}
- .route svg{width:33px}
- .route div{gap:2px}
  #playBtn{height:50px;font-size:25px}
  #difficulty{padding:0;font-size:18px}
  #best{font-size:12px}
@@ -269,7 +259,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
 }
 
 .endActions{display:flex;gap:6px;justify-content:center}
-#endless:not(.hidden) + #againBtn{background:#c2efff;box-shadow:inset 0 -5px #84c8e0}
+:is(#endless,#nextCourse):not(.hidden) ~ #againBtn,#retry{background:#c2efff;box-shadow:inset 0 -5px #84c8e0}
 
 /* Live loading stages */
 #loadTrack{position:absolute;top:0;left:0;right:0;height:5px;background:#17325c;overflow:hidden}
@@ -340,4 +330,89 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #guide p:first-child,.touchHelp{margin-top:0}
  #powerGuide{gap:4px;font-size:14px;margin-top:12px}
  #guide button.primary{min-width:130px;padding:7px 24px 12px;font-size:20px}
+}
+
+/* Arcade selector and race instruments */
+.modes{width:47vw;gap:.55vw}
+.modes button{--ink:#20477c;flex:1;display:flex;align-items:center;justify-content:center;gap:.35em;background:var(--ink);padding:0 5px;height:clamp(54px,5.6vw,88px);font:italic 800 clamp(15px,1.72vw,32px) var(--f-num);letter-spacing:0;white-space:nowrap}
+.modes svg{width:1.52em;fill:currentColor}
+.modes button:hover,.modes button:focus-visible{--ink:#3365a2}
+.modes button[aria-pressed="true"]{--ink:#82f3ff;color:#081939;box-shadow:inset 0 -5px #1fb6ec}
+#title[data-game=rush] #difficulty{font-size:clamp(16px,1.65vw,28px);white-space:nowrap}
+#title[data-game=rush] #level{min-width:5.4em}
+.sparks{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.sparks:before,.sparks:after{content:"";position:absolute;inset:-12%;background:radial-gradient(ellipse 5px 2px at 24% 53%,#fff 10%,transparent),radial-gradient(ellipse 3px 4px at 72% 82%,#fff 10%,transparent),radial-gradient(ellipse 7px 3px at 12% 66%,#b6eeff,transparent);background-size:275px 204px;animation:spray 4.8s linear infinite}
+.sparks:after{animation-delay:-2s;animation-duration:3.7s;background-size:312px 256px}
+@keyframes spray{0%,100%{opacity:0}50%{opacity:.95}100%{transform:translate(9%,-10%)}}
+@media(prefers-reduced-motion:reduce){.sparks{display:none}}
+#sunfall{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:var(--plate);padding:6px 14px 9px;font-size:15px;pointer-events:auto;touch-action:none}
+#sunfall i{position:absolute;bottom:0;left:0;width:var(--fill);height:4px;background:linear-gradient(90deg,#f65a2f,#ffda31)}
+#sunfall b{color:var(--gold)}
+#sunfall.charged,#sunfall.charged b{color:#142348;background:var(--gold)}
+#sunfall kbd{font-size:13px;color:inherit;background:#9b9dac52}
+#powerHint:not(:empty){bottom:135px}
+#combatText:not(:empty),#racePrompt:not(:empty){position:absolute;top:60%;left:50%;transform:translateX(-50%);text-align:center;background:var(--plate);clip-path:var(--cut-sm);color:var(--gold);padding:5px 14px;font:italic 800 clamp(14px,1.55vw,24px) var(--f-num);text-transform:uppercase}
+#windup{position:absolute;bottom:0;left:0;width:100%;height:4px;background:#ff5548;transform-origin:left}
+#boss.exposed #windup,#boss.exposed #bossHp{background:#ffe44f}
+#duelTime:empty,#race,#totals[hidden],#runStats:empty,#end[data-game]:not([data-game=campaign]) .shareBtn,#end[data-game=duel] #totals div:nth-child(2){display:none}
+#hud.duel .top-right,#hud.duel #enemiesLeft{display:none}
+#duelTime:not(:empty){position:absolute;top:16px;right:68px;background:var(--plate);padding:5px 12px;font:italic 800 25px var(--f-num);font-variant-numeric:tabular-nums}
+#hud.rush #race{display:block;font:italic 800 20px var(--f-num);font-variant-numeric:tabular-nums;text-transform:uppercase}
+#hud.rush :is(#cross,#abilities,#sunfall,.bottom-right,.top-right,#radar,#wavePill,#enemiesLeft,#btnFire,#btnAim,.bar-row:not(.dash),#hint,#powerHint,#puStack,#oceanWarn){display:none}
+#raceStats,#raceProgress,#pace,#speed{position:absolute;left:50%;transform:translateX(-50%);text-align:center;background:var(--plate)}
+#raceStats,#raceProgress{top:15px;width:min(32vw,322px);min-width:200px}
+#raceStats{height:54px;display:flex;align-items:center;justify-content:space-evenly;gap:8px}
+#raceTime{font-size:35px}
+#gateCount{color:#84ffff}
+#raceProgress{top:69px;height:5px}
+#raceProgress i{display:block;height:100%;background:#64ffff;transform-origin:left}
+#pace{top:74px;font-size:17px;padding:3px 13px 6px;color:#82ffff;clip-path:var(--cut-sm)}
+#pace.slower{color:#ff9d92}
+#waypoint{position:absolute;transform:translate(-50%,-100%);text-align:center;white-space:nowrap;color:white;font-size:18px;filter:drop-shadow(0 2px 2px #0b2454)}
+#waypoint i{position:absolute;left:calc(50% - 10px);bottom:-14px;background:var(--gold);width:20px;height:13px;clip-path:polygon(0 0,50% 24%,100% 0,50% 100%)}
+#waypoint b{background:#071b3cc9;padding:1px 7px;font-weight:700}
+#speed{bottom:18px;padding:5px 16px;clip-path:var(--cut);font-size:15px;color:#80efff}
+#speed b{color:white;font-size:34px}
+#racePrompt:not(:empty){top:72%;color:#fff;white-space:nowrap}
+#end[data-game=rush] #endBest,#end[data-game=duel] #endBest{font:italic 800 clamp(24px,3vw,44px) var(--f-num);color:var(--gold)}
+#runStats{font-weight:600}
+#ultimateGuide{font-size:14px;margin-top:5px}
+#ultimateGuide b{color:var(--gold)}
+@media(pointer:coarse){#sunfall kbd{display:none}#sunfall{min-height:40px}}
+@media(max-width:960px){
+ .modes{width:46vw}
+ .modes button{font-size:1.86vw}
+ #sunfall{bottom:76px;font-size:13px}
+ .launch{gap:1vw}
+}
+@media(max-width:640px){
+ .modes{width:94vw;gap:4px}
+ .modes button{height:56px;font-size:clamp(13px,3.8vw,22px)}
+ .modes svg{width:1.22em}
+ #title[data-game=rush] #difficulty{font-size:15px}
+ .launch #playBtn{width:44vw}
+ #sunfall{left:12px;transform:none;bottom:81px;gap:6px;padding:6px 10px 9px}
+ #powerHint:not(:empty){bottom:220px}
+ #joy{bottom:133px}
+ #duelTime:not(:empty){font-size:18px;top:10px;right:56px}
+ #hud.rush .top-left{top:auto;bottom:12px}
+ #hud.rush .bottom-left{position:static}
+ #speed{left:auto;right:12px;transform:none}
+ #racePrompt:not(:empty){top:64%}
+ #raceStats,#raceProgress{min-width:184px}
+ .endActions button.primary{font-size:18px;padding:10px 16px 14px}
+}
+@media(max-height:500px){
+ .modes button{height:48px}
+ #sunfall{bottom:67px;font-size:12px;min-height:30px}
+ #powerHint:not(:empty){bottom:103px}
+ #raceStats{top:7px;height:36px;font-size:16px}
+ #raceTime,#speed b{font-size:24px}
+ #raceProgress{top:43px;height:3px}
+ #pace{top:46px;font-size:13px}
+ #duelTime:not(:empty){top:10px;right:56px;font-size:20px}
+ #end.screen{gap:8px}
+ #end .stats div{padding:5px 18px}
+ #guide .guideBody{margin:10px 0}
+ #guide p,#guide .touchHelp,#ultimateGuide{font-size:13px}
 }

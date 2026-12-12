@@ -101,15 +101,24 @@ vec3 wv(vec2 p,vec2 dir,float k,float amp,float sp,float t){float ph=k*dot(p,dir
       // r187 PMREM is a native cubemap: sample the same HDR radiance used by
       // the Standard materials, with Schlick's water/air reflectance below.
       vec3 skyDir=normalize(uSkyRotation*R);
-      vec3 sky=gradeSky(textureLod(uSky,skyDir,0.).rgb,R,uSunDir,uArena);
+      vec3 sky=gradeSky(textureLod(uSky,skyDir,0.).rgb,R,uSunDir,uArena,uTime);
       float fres=.0204+.9796*pow(1.-ndv,5.);
       vec3 col=mix(body,sky,fres);
       float alpha=mix(.22,.97,smoothstep(0.,1.0,depth));
       alpha=mix(alpha,1.,fres*.45);
       // soft sun specular + glitter
-      vec3 H=normalize(uSunDir+V);
+      vec3 H=uSunDir+V;
+      H*=inversesqrt(max(dot(H,H),1.e-8));
       float sp=pow(max(dot(N,H),0.),240.)*2.2+pow(max(dot(N,H),0.),38.)*.14;
       col+=uSunCol*sp; alpha=max(alpha,clamp(sp,0.,1.));
+      // Long, fragmented reflections of the festival and port lights.
+      if(uArena!=0 && d>1.) {
+        float streak=p.x*.42+N.x*5.+n1.y*.55;
+        float hue=.5+.5*sin(streak*.62);
+        float band=1.-smoothstep(.035,.21,abs(fract(streak)-.5));
+        vec3 light=uArena==2?mix(vec3(.02,.47,.95),vec3(1.,.01,.48),hue):vec3(.78,.26,.05);
+        col+=light*band*smoothstep(-.2,.36,n1.x)*smoothstep(1.,14.,d);
+      }
       // shore foam: lacy swash at the waterline + a few soft foam lines rolling in
       float fn=nz(p*vec2(1.2,2.0)+vec2(uTime*.06,uTime*.1)).b*.6+nz(p*4.+vec2(uTime*.12,-uTime*.08)).a*.4;
       float edge=1.-smoothstep(0.,.16+.3*fn,depth);

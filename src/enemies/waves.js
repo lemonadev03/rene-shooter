@@ -73,12 +73,15 @@ export function spawnWave(n) {
   S.wave = n;
   const template = waveTemplate(n);
   const endless = n > FINAL_WAVE;
-  document.getElementById("wavePill").textContent = endless
-    ? "ENDLESS " + n
-    : "WAVE " + n + " / " + FINAL_WAVE;
-  const count = waveCount(n);
+  document.getElementById("wavePill").textContent =
+    S.game === "duel"
+      ? "Boss duel"
+      : endless
+        ? "ENDLESS " + n
+        : "WAVE " + n + " / " + FINAL_WAVE;
+  const count = S.game === "duel" ? 1 : waveCount(n);
   waveState.pending = count;
-  showBanner("WAVE " + n, WAVE_SUBS[template]);
+  if (S.game !== "duel") showBanner("WAVE " + n, WAVE_SUBS[template]);
   beep(180, 0.25, "sawtooth", 0.07, -80);
   setTimeout(() => beep(240, 0.2, "sawtooth", 0.06, -60), 200);
   for (let i = 0; i < count; i++) {

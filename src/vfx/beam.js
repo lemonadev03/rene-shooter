@@ -112,6 +112,7 @@ export function updateBeam(dt) {
     (state.perks.reserve ? 0.5 : 1) *
     (state.pu.rapid > 0 ? HEAT_RAY_COST_RAPID : HEAT_RAY_COST);
   const firing =
+    state.game !== "rush" &&
     state.mode === "play" &&
     state.weapon === 1 &&
     state.water >= cost &&

@@ -104,6 +104,20 @@ import {
   NEW_RUN_POWERUP_TIMER,
 } from "./config/session.js";
 
+import { initRush, rush } from "./world/skyRush.js";
+import { SUN_CAP, SUN_START, formatTime } from "./config/arcade.js";
+import { initSunfall, updateSunfall, resetSunfall } from "./player/sunfall.js";
+import {
+  clearArcade,
+  startArcade,
+  steerRace,
+  stepRace,
+  drawRace,
+  showResult,
+  selectedArena,
+  selectCourse,
+} from "./ui/arcade.js";
+
 // Also called at the end of the frame that ended the run, so kills scored
 // after the death (a Gusher blast, other monsters in the same update) count.
 function renderEndStats() {
@@ -128,6 +142,9 @@ function gameOver(won) {
     ? "Keep your upgrades and score in Endless."
     : "The water monsters took the beach.";
   renderEndStats();
+  showResult(won);
+  resetSunfall();
+  clearArcade();
   $("end").classList.remove("hidden");
   $("hud").classList.add("hidden");
 }
@@ -158,6 +175,8 @@ function clearArena() {
   resetWaves();
   resetInput();
   resetController();
+  clearArcade();
+  resetSunfall();
   resetPowers();
   resetScreenFX();
   resetParts();
@@ -195,14 +214,19 @@ function travel(wave) {
 function startGame() {
   clearArena();
   Object.assign(state, {
-    arena: 0,
+    arena: selectedArena(),
+    runTime: 0,
+    peak: 0,
+    aerial: 0,
+    sun: state.game === "duel" ? SUN_CAP : SUN_START,
     score: 0,
     kills: 0,
     perks: {},
     weapon: START_WEAPON,
   });
-  setArena(0);
-  enterArena(1);
+  $("pause").classList.add("hidden");
+  setArena(state.arena);
+  enterArena(state.game === "duel" ? FINAL_WAVE : 1);
 }
 function enterArena(wave) {
   resetInput();
@@ -244,7 +268,10 @@ function enterArena(wave) {
   $("hud").classList.remove("hidden");
   if (wave <= FINAL_WAVE + 1) requestPointerLock();
   ac();
-  spawnWave(wave);
+  resetSunfall();
+  startArcade();
+  if (state.game === "rush") state.wave = 0;
+  else spawnWave(wave);
   updateRadar();
   updateAbilities(0, true);
   updateHud(frame, PU_TYPES, true);
@@ -256,6 +283,8 @@ initOcean();
 initPools();
 setArena(0);
 initParticles();
+initRush();
+initSunfall();
 initPowers();
 initAbilities();
 initScreenFX();
@@ -279,6 +308,11 @@ initShares();
 initWeaponSlots(setWeapon);
 $("playBtn").addEventListener("click", startGame);
 $("endless").addEventListener("click", () => travel(FINAL_WAVE + 1));
+$("retry").onclick = startGame;
+$("nextCourse").onclick = () => {
+  selectCourse(1);
+  startGame();
+};
 $("againBtn").addEventListener("click", startGame);
 // The frame loop stops while the tab is hidden, so wave timers stop with it.
 document.addEventListener("visibilitychange", () => {
@@ -303,6 +337,7 @@ window.__game = {
   player,
   enemies,
   killAll,
+  rush,
   aimAt,
 };
 // Retain the existing harness's renderer lookup alongside the complete debug API.
@@ -360,14 +395,32 @@ function animate(now) {
       renderFrame(dt);
       return;
     }
+    const racing = state.game === "rush";
+    if (racing) steerRace(dt);
     applyLookInput(dt);
     const sprint = updatePlayer(dt);
+    if (racing) {
+      const done = stepRace(dt);
+      updateCamera(dt, sprint);
+      if (done) gameOver(true);
+      else {
+        drawRace();
+        if (++frame % 2 === 0) updateRadar();
+      }
+      updateMonsterLights();
+      renderFrame(dt);
+      return;
+    }
+    if (state.game === "duel" && !state.kills) state.runTime += dt;
+    if (state.game === "duel")
+      $("duelTime").textContent = formatTime(state.runTime);
     updateSurvival(dt);
     updateCamera(dt, sprint);
     updateViewmodel(dt);
     shoot(dt);
     updatePowerups(dt);
     updatePowers(dt);
+    updateSunfall(dt);
     updateAbilities(dt);
     updateProjectiles(dt, ++frame);
     if (state.stasis <= 0) updateMonsters(dt, t, fireWaterJet);

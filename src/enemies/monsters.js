@@ -17,6 +17,8 @@ import { resolveCollision } from "../core/collision.js";
 import {
   MON,
   UNDERTOW,
+  UNDERTOW_RISE,
+  UNDERTOW_STANDOFF,
   BURST_RADIUS,
   SLAM_RADIUS,
   VAULT_SPEED,
@@ -24,7 +26,12 @@ import {
   VAULT_DELAY,
   STRIKE_DELAY,
 } from "../config/monsters.js";
-import { updateUndertow, poseUndertow } from "./undertow.js";
+import {
+  updateUndertow,
+  poseUndertow,
+  breakUndertow,
+  undertowDamage,
+} from "./undertow.js";
 import {
   MONSTER_POOL_SIZE,
   acquireMonster,
@@ -66,8 +73,10 @@ function addEnemy(kind, x, z, boss = false) {
     shootCd: rand(1, 2.4),
     phase: rand(0, 6),
     wet: 0,
-    state: "chase",
-    stateT: boss ? 1.8 : 0,
+    state: boss ? "rise" : "chase",
+    stateT: boss ? UNDERTOW_RISE : 0,
+    windupProgress: 0,
+    exposed: false,
     abCd:
       kind === 3 ? rand(0.4, 1) : kind === 1 ? rand(0.8, 1.6) : rand(1.4, 2.8),
     burstLeft: 0,
@@ -81,6 +90,12 @@ function addEnemy(kind, x, z, boss = false) {
     maxShield: (def.shield || 0) * (1 + (wv - 1) * 0.15),
   };
   prepareMonster(e);
+  if (e.boss) {
+    // Prepare the first frame even if Stasis is active when this slot spawns.
+    e.g.rotation.y = Math.atan2(player.pos.x - x, player.pos.z - z);
+    e.g.position.y = -e.s * 0.85;
+    poseUndertow(e);
+  }
   enemies.push(e);
   _v3.set(x, 0.6, z);
   spawnP(_v3, 14, 0x38bdf8, 2, 0.6, 1, 2.5);
@@ -118,6 +133,7 @@ function killEnemy(e, scored = true) {
   const sx = e.pos.x,
     sz = e.pos.z;
   if (e.boss) {
+    breakUndertow(e);
     _v3.copy(e.pos);
     _v3.y += e.s;
     spawnP(_v3, 110, 0xffd15c, 8, 1.35, -7, 6);
@@ -135,6 +151,7 @@ function killEnemy(e, scored = true) {
 }
 function damageEnemy(e, dmg, hitPos) {
   if (e.dead) return;
+  if (e.boss) dmg = undertowDamage(e, dmg);
   e.creature.hit(hitPos);
   // 🛡️ WARDEN shield soaks damage first; break it and he enrages
   if (e.shieldHp > 0) {
@@ -265,7 +282,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
     const dx = deltaX / (dist || 1),
       dz = deltaZ / (dist || 1);
     const ranged = e.kind === 2 || (e.kind === 7 && enemies.length > 1);
-    const stopAt = e.boss ? 7 : ranged ? 11.5 : 1.35 * e.s;
+    const stopAt = e.boss ? UNDERTOW_STANDOFF : ranged ? 11.5 : 1.35 * e.s;
     let mx = dx,
       mz = dz,
       mv =
@@ -498,7 +515,12 @@ export function updateMonsters(dt, t, fireWaterJet) {
       dist < 1.7 * e.s &&
       player.pos.y - e.foot < 1.15 * e.s &&
       player.pos.y - e.foot > -1.2;
-    if (e.state === "windup" || e.state === "attack" || e.state === "tired") {
+    if (
+      e.boss ||
+      e.state === "windup" ||
+      e.state === "attack" ||
+      e.state === "tired"
+    ) {
       e.strikeT = 0;
     } else if (e.kind !== 4 && e.atkCd <= 0) {
       if (e.state === "dash" || e.strikeT > 0) {

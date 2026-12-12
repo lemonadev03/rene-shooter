@@ -21,6 +21,8 @@
     "src/config/session.js",
     "src/config/player.js",
     "src/config/powers.js",
+    "src/config/arcade.js",
+    "src/config/skyRush.js",
     "src/config/weapons.js",
     "src/config/waves.js",
     "src/config/powerups.js",

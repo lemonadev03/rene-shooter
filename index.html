@@ -95,6 +95,13 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   }
 }
 </script>
+<link rel="modulepreload" href="src/config/skyRush.js">
+<link rel="modulepreload" href="src/world/skyRush.js">
+<link rel="modulepreload" href="src/world/horizons.js">
+<link rel="modulepreload" href="src/ui/arcade.js">
+<link rel="modulepreload" href="src/player/sunfall.js">
+<link rel="modulepreload" href="src/config/arcade.js">
+<link rel="modulepreload" href="src/world/ghost.js">
 <link rel="modulepreload" href="src/config/monsters.js">
 <link rel="modulepreload" href="src/config/player.js">
 <link rel="modulepreload" href="src/config/powerups.js">
@@ -172,7 +179,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
     <div id="puStack"></div>
   </div>
   <canvas id="radar" width="240" height="240" aria-label="Radar"></canvas>
-  <div id="boss" class="hidden"><div>The Undertow <b id="phase"></b></div><div class="bar"><i id="bossHp"></i></div><strong id="warning"></strong></div>
+  <div id="boss" class="hidden"><div>The Undertow <b id="phase"></b></div><div class="bar"><i id="bossHp"></i></div><i id="windup"></i><strong id="warning"></strong></div>
   <button id="pauseBtn" aria-label="Pause" title="Pause (P)">Ⅱ</button>
   <div class="top-right">
     <div id="score">0</div><div class="label">SCORE</div>
@@ -194,6 +201,17 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
     <div class="slots"><div class="slot on"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" fill="#fff"/></svg><small>1 Heat Ray</small></div><div class="slot" id="slotBurst"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,120a44,44,0,1,1,44-44A44.05,44.05,0,0,1,128,120Zm60,8a44,44,0,1,0,44,44A44.05,44.05,0,0,0,188,128ZM68,128a44,44,0,1,0,44,44A44.05,44.05,0,0,0,68,128Z" fill="#fff"/></svg><small>2 Sponge</small></div></div>
   </div>
   <div id="abilities"></div>
+  <button id="sunfall" aria-label="Sunfall (V)" title="Sunfall (V) · Launch a solar strike"><i></i><strong>Sunfall</strong><b></b><kbd>V</kbd></button>
+  <div id="duelTime"></div>
+  <div id="combatText" role="status"></div>
+  <div id="race">
+    <div id="raceStats"><b id="raceTime"></b><span id="gateCount"></span></div>
+    <div id="raceProgress"><i></i></div>
+    <div id="pace"></div>
+    <div id="waypoint"><i></i><b></b></div>
+    <div id="racePrompt"></div>
+    <div id="speed"><b></b> km/h</div>
+  </div>
   <div id="powerHint"></div>
   <div id="killFeed"></div>
   <!-- touch -->
@@ -203,7 +221,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
 
 <!-- Title -->
 <div id="title">
-  <div class="art"><h1>RENE<br><span>SHOOTER</span></h1></div>
+  <div class="art"><div class="sparks" aria-hidden="true"></div><h1>RENE<br><span>SHOOTER</span></h1></div>
   <div id="tip"><b>Nova</b> blasts nearby enemies</div>
   <div class="utility">
     <button class="helpBtn">How to play</button>
@@ -212,12 +230,10 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   </div>
   <div class="deck">
     <div id="loadTrack" role="progressbar" aria-label="Game preparation" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-    <div class="route" aria-label="Campaign route">
-      <div><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="30" fill="#ffd344"/><path fill="#f68a39" d="M1 38h58A30 30 0 0 1 1 38"/><path d="M7 47Q14 40 30 43Q27 33 33 20Q24 21 21 31Q17 23 25 18L13 20Q18 10 31 16L26 7Q34 6 36 15Q43 9 51 16L40 19Q49 22 46 30L36 21Q30 32 37 43L53 48A30 30 0 0 1 7 47" fill="#102453"/></svg>Sunbreak Bay</div>
-      <i></i>
-      <div><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="30" fill="#ff925c"/><path fill="#fe506d" d="M1 35h58A30 30 0 0 1 1 35"/><path fill="#102453" d="M3 39h54v4H3zm14 2h5v11h-5zm21 0h5v11h-5zM16 21l14-11 15 11zm3 2h22v11H19zm3 11h4v5h-4zm12 0h4v5h-4z"/><path stroke="#ffc359" stroke-width="5" d="M23 28h14"/></svg>Driftwood Docks</div>
-      <i></i>
-      <div><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="30" fill="#9c7cff"/><path fill="#5754e2" d="M1 36h58A30 30 0 0 1 1 36"/><circle cx="30" cy="27" r="17" fill="none" stroke="#ffb5f8" stroke-width="4"/><path d="M30 9v36M12 27h36M18 15l24 24m0-24L18 39" stroke="#fff"/><path d="M8 48h44M21 48l9-21 9 21" stroke="#102453" stroke-width="4" fill="none"/></svg>Neon Atoll</div>
+    <div class="modes" role="group" aria-label="Game mode">
+      <button data-mode="campaign" aria-pressed="true"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M32 2l5 13 14-6-6 14 13 5-13 6 5 12-12-5-6 15-6-14-14 6 5-13-14-6 13-6-6-14 15 6z"/><circle cx="31" cy="29" r="11" fill="var(--ink)"/><path d="M30 20L22 33h7l-1 6 11-13h-8l3-6z"/></svg>Campaign</button>
+      <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M4 8h14l15 21-24 23H0l18-23zm23 0h14l15 21-24 23H18l23-23z"/></svg>Sky Rush</button>
+      <button data-mode="duel" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M1 6l15 10L22 4l8 12 9-12 6 12L59 6l-6 24-5 9 8 11-16-7-10 13-10-13-16 7 8-12-6-9z"/><path fill="var(--ink)" d="M11 25Q29 15 49 25Q31 50 11 25Z"/><circle cx="30" cy="29" r="7"/></svg>Boss duel</button>
     </div>
     <div class="launch">
       <div class="setting">
@@ -237,7 +253,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
 <div id="pause" class="screen hidden">
   <h2>Paused</h2>
   <div id="loadout"></div>
-  <button id="resume" class="primary">Resume</button>
+  <div class="endActions"><button id="resume" class="primary">Resume</button><button id="retry" class="primary">Restart</button></div>
   <div class="shareRow"><button class="helpBtn">How to play</button><button class="soundBtn">Sound on</button><button class="musicBtn">Music on</button><button class="home">Quit run</button></div>
 </div>
 <dialog id="guide" aria-labelledby="guideTitle">
@@ -253,19 +269,20 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
       <div><kbd>J / L</kbd> Turn</div><div><kbd>R</kbd> Boost in a sun pool</div>
     </div>
     <div class="touchHelp">Move with the left stick. Drag on the right to look. Drag the fire button to aim while firing, tap a weapon to switch and tap jump again in midair.</div>
-    <div id="powerGuide"></div></div><div>
-    <p>Clear five waves and defeat The Undertow. Use the Heat Ray at range and Sponge Burst up close.</p>
-    <p><b>Gold rings</b> recharge your blaster. Kills return charge too. A quick swim heals you, but stay in too long and the current hurts.</p>
-    <p><b>Red dots</b> are enemies. Mint squares are pickups. Jump over shockwaves and dash through danger.</p></div></div>
-    <button class="primary">Got it</button>
+    <div id="powerGuide"></div><div id="ultimateGuide"><b>Sunfall</b> (V) · Aerial kills charge your solar strike faster.</div></div><div>
+    <p><b>Campaign</b> has five waves. Beat The Undertow to unlock Endless. In Boss duel, aim for the golden eye.</p>
+    <p><b>Sun pools</b> recharge your blaster. Dash through frozen enemies to shatter them. A short swim heals. Stay too long and the current hurts.</p>
+    <p><b>Sky Rush</b> is a time trial. Run through the hoops, ride orange launch pads and race your ghost. Each hoop resets your dash.</p></div></div>
+    <button class="primary">Close</button>
   </form>
 </dialog>
 
 <!-- Death / Victory -->
 <div id="end" class="screen hidden">
   <h1 id="endTitle">WIPED OUT</h1><p id="endSub"></p>
-  <div class="stats"><div><b id="stScore">0</b><span>SCORE</span></div><div><b id="stWave">1</b><span>WAVE</span></div><div><b id="stKills">0</b><span>EVAPORATED</span></div></div>
-  <div id="endBest"></div><div class="endActions"><button class="primary hidden" id="endless">Endless</button><button class="primary" id="againBtn"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z" fill="#0b1f4b"/></svg><span>Play again</span></button></div>
+  <div class="stats" id="totals"><div><b id="stScore">0</b><span>SCORE</span></div><div><b id="stWave">1</b><span>WAVE</span></div><div><b id="stKills">0</b><span>EVAPORATED</span></div></div>
+  <div id="runStats"></div>
+  <div id="endBest"></div><div class="endActions"><button class="primary hidden" id="endless">Endless</button><button class="primary hidden" id="nextCourse">Next course</button><button class="primary" id="againBtn"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z" fill="#0b1f4b"/></svg><span>Play again</span></button></div>
   <div class="shareRow"><button class="home">Main menu</button><button class="shareBtn">Share game</button><button class="shareBtn" id="shareScore" type="button">Share score</button></div>
 </div>
 <noscript><div style="position:fixed;inset:0;background:#0284c7;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:50"><h1>RENE SHOOTER — Beach Dry-Out Showdown</h1><p>A free first-person beach shooter for the browser: play as Rene (#2 in Ateneo blue) with the Solar Soaker heat blaster, evaporate waves of water monsters, grab powerups, and recharge at drifting sun pools — patches of concentrated sunlight.</p><p>This game needs JavaScript and WebGL — please enable JavaScript to play.</p></div></noscript>

@@ -4,7 +4,17 @@
 
 [Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
-Fight through five waves on a tropical coast. Choose Easy, Normal or Hard before you start. Each difficulty has its own local high score when browser storage is available.
+Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. The game saves scores, times and ghosts locally when browser storage is available.
+
+## Sky Rush
+
+Race through the hoops on Breakwater, Crane Dive or Prism Circuit. The clock starts when you move. Sprint forward to follow turns, jump onto high platforms and dash on straights. Each hoop restores your dash. Orange pads launch you toward aerial gates. Miss one and a recovery pad appears below it.
+
+Finish to earn a medal. On your next run, the pink trail replays your fastest route. Each gate shows how far ahead or behind you are. The ghost recorder holds up to three minutes. Longer runs still save times and splits.
+
+## Boss duel
+
+Fight The Undertow alone with Sunfall charged. Jump over incoming rings, move sideways past the jets and dash clear of the red marks before a smash or geyser. A golden eye signals extra blaster damage and a charge refill. The timer stops on defeat of the boss.
 
 ## Campaign
 
@@ -29,7 +39,9 @@ Win to unlock **Endless** for that run. Keep your score and both upgrades as the
 | Nova | Q sends a shockwave up to 15 metres |
 | Stasis | F freezes enemies and their jets for four seconds |
 | Surge | X chains lightning through up to six visible enemies |
-| Pause | P |
+| Sunfall | V calls down a solar strike. Kills in midair charge it faster |
+| Shatter | Dash through enemies frozen by Stasis |
+| Pause or resume | P |
 
 On touchscreens, steer with the left stick and drag on the right to look. Drag the fire button to aim while shooting. Tap the weapon slots and power icons directly. Sound and music have separate controls on the menu and pause screen.
 
@@ -47,6 +59,8 @@ Hide a real browser tab mid-wave for about 12 seconds. On return, confirm pendin
 
 ## Browser checks
 
+The 28 cases include campaign upgrades, movement limits, power combinations, boss phases, Endless, Sky Rush records and replay, Boss duel and touch casting.
+
 - [The regression suite](scripts/e2e.mjs) has seven independent blocks. Use `desktop-loading`, `desktop-effects-creatures-slam`, `desktop-weapons`, `desktop-restarts` and `desktop-audio` for desktop cases, `mobile` for touch emulation and `startup` for fresh pages. It continues after a failed case, reports a pass/fail table and fails on unexpected request, page or console errors.
 - Full runs write `test-results/e2e.json`. Shards write `test-results/e2e-shard-<i>.json`. The timing weights include startup and use the median per block. The Nov 17, 2026 baseline recorded 19 cases and about 210 seconds unsharded on software WebGL.
 - Check jumping during a Brute slam, empty charge, lethal Gusher end stats, banner timing and restart state. Mobile cases RS-02 and RS-06 cover touch slots and the look gesture after restart. A buffered jump or touch-look finger must not carry over.
@@ -57,9 +71,11 @@ Hide a real browser tab mid-wave for about 12 seconds. On return, confirm pendin
 
 ## Code guide
 
+- [Arcade](src/ui/arcade.js) switches modes and saves times. [Sky Rush](src/world/skyRush.js) places and updates gates. [Ghosts](src/world/ghost.js) record and replay positions at fixed intervals. [Sunfall](src/player/sunfall.js) handles the solar strike and Shatter. [The Undertow](src/enemies/undertow.js) handles the boss model, attack patterns and vulnerability windows.
+- [Campaign](src/ui/campaign.js) handles difficulty and upgrades. [Arenas](src/world/arenas.js) supply landmarks and colliders. Switch through `setArena` in [beach.js](src/world/beach.js) so sky, water, scenery, physics and recharge routes change together.
 - [Core](src/core) holds state, rendering, input, audio, assets, collisions, events, springs, helpers and quality tiers. [World](src/world) holds beach, ocean, sun pools, sky and scenery. [Effects](src/vfx) and [UI](src/ui) provide feedback.
 - [Player](src/player), [weapons](src/weapons) and [enemies](src/enemies) implement gameplay. `monsterModel.js` wraps the matching `waterCreature.js` kind. It adds glow anchors and the HP bar and pools monsters with `acquireMonster` and `releaseMonster`. `monsters.js` owns spawning, damage, death, abilities and `updateMonsters`. `waveComposition.js` holds pure `pickKind`, `waveCount`, `waveKinds` and capacity calculations.
-- `window.__game` exposes `renderer`, `scene`, `camera`, `state`, `player`, `enemies`, `quality`, `killAll` and `aimAt`. Use `?debug=1` for frame times and `?q=low|medium|high|ultra` to override automatic quality.
+- `window.__game` exposes `renderer`, `scene`, `camera`, `state`, `player`, `enemies`, `quality`, `rush`, `killAll` and `aimAt`. Use `?debug=1` for frame times and `?q=low|medium|high|ultra` to override automatic quality.
 
 ### Gameplay configuration
 
@@ -68,6 +84,7 @@ In [src/config](src/config), choose the module for the value you need.
 - `session.js` holds HP and charge caps and the title and new-run defaults.
 - `player.js` sets radius, ocean grace, rip current, movement, jumping, gravity and regeneration. `src/core/state.js` re-exports `OCEAN_GRACE` and `PLAYER_R`.
 - `weapons.js` holds IDs, cadence, costs, damage, spread and projectile values including water jets.
-- `waves.js` sets the final wave, count, stagger, clear delay, rewards and banner text (`WAVE_SUBS`).
+- `arcade.js` and `skyRush.js` set Sunfall charge, ghost limits, routes and medal times. `powers.js` controls Nova, Stasis and Surge.
+- `waves.js` sets arenas, difficulty, lineups, Endless rotation, stagger, clear delay, rewards and banner text (`WAVE_SUBS`).
 - `powerups.js` sets pickup, lifetime, cadence, cap and healing values. `src/ui/powerups.js` re-exports `PU_TYPES`.
 - `monsters.js` holds one `MON` entry per kind. `splitsInto` lists the kinds spawned on death. In `monsterModel.js`, `createMonster` rejects a mismatch between `glow` and the builder.

@@ -14,18 +14,54 @@ const shadowSpan = 70;
 // Both the horizon and its reflection use the same cloud radiance, sun
 // position and grade. Keep the original HDR for daylight and IBL throughout.
 export const skyGrade = `
-vec3 gradeSky(vec3 radiance, vec3 direction, vec3 sunDir, int arena) {
-  if (arena == 0) return radiance * .9;
+vec3 gradeSky(vec3 radiance, vec3 direction, vec3 sunDir, int arena, float time) {
+  if (arena == 0) {
+    float cloud = smoothstep(.43,1.35,dot(radiance,vec3(.25,.6,.15)));
+    return mix(radiance*vec3(.58,.94,1.32),radiance*.96,cloud);
+  }
   bool night = arena == 2;
   float height = max(0., direction.y);
-  vec3 horizon = night ? vec3(.91,.085,.51) : vec3(2.4,.68,.24);
-  vec3 upper = night ? vec3(.015,.02,.17) : vec3(.17,.23,.63);
-  float clouds = smoothstep(.21, .94, dot(radiance,vec3(.25,.6,.15)));
-  vec3 tint = mix(upper, horizon, exp(-height*6.));
-  tint += clouds*(night ? vec3(.075,.03,.09) : vec3(.94,.38,.24));
-  float angle = distance(direction, sunDir);
-  vec3 glow = night ? vec3(.35,.78,1.6) : vec3(3.,1.45,.35);
-  tint += glow * (exp(-angle*7.) + 3.*(1.-smoothstep(.047,.052,angle)));
+  vec3 horizon = night ? vec3(.94,.048,.45) : vec3(2.9,.57,.14);
+  vec3 upper = night ? vec3(.009,.012,.11) : vec3(.075,.13,.49);
+  float clouds = smoothstep(.21,.94,dot(radiance,vec3(.25,.6,.15)));
+  vec3 tint = mix(upper,horizon,exp(-height*5.7));
+  tint += clouds*(night ? vec3(.049,.014,.08) : vec3(.95,.27,.19));
+  float angle = distance(direction,sunDir);
+  if (!night) {
+    tint += vec3(1.,.16,.13)*exp(-abs(.26-height)*7.);
+    tint += vec3(3.,1.45,.35)*(exp(-angle*7.)+3.*(1.-smoothstep(.069,.072,angle)));
+    return tint;
+  }
+
+  // Folded ribbons follow a continuous path around the dome, with a sharp
+  // lower edge, fine vertical pleats and a soft plume above each fold.
+  float phase=direction.x*5.1+direction.z*3.6;
+  float drift=time*.22;
+  float fold=phase+sin(drift+phase*1.39)*.4;
+  float edge=height-(.39+.095*sin(fold+drift)+.046*sin(fold*2.4-drift));
+  float ribbon=smoothstep(-.024,.015,edge)*exp(-max(0.,edge)*10.);
+  float rays=.74+.15*sin(phase*54.+drift)+.11*sin(phase*111.-drift*3.);
+  tint += mix(vec3(.19,.045,.73),vec3(.015,.94,.83),.5+.5*sin(fold*1.7))
+    *ribbon*rays*(.8+.2*sin(fold*4.));
+  tint += vec3(.18,.47,1.12)*exp(-angle*11.);
+  // A distant, ringed moon. Coordinates are in the moon's tangent plane.
+  // Draw the rear half of the rings behind the disc and the near half over it.
+  if (angle < .20) {
+    vec3 right=vec3(.93478,0.,-.35522);
+    vec3 up=cross(sunDir,right);
+    vec2 p=vec2(dot(direction,right),dot(direction,up))/.076;
+    vec2 q=mat2(.951,.309,-.309,.951)*p;
+    float d=length(p);
+    float z=sqrt(max(0.,1.-d*d));
+    float light=clamp(-p.x*.48+p.y*.72+z*.38,0.,1.);
+    vec3 surface=mix(vec3(.038,.11,.44),vec3(.46,1.44,2.52),light);
+    surface+=vec3(.26,.48,.57)*smoothstep(.75,1.,d);
+    tint=mix(tint,surface,1.-smoothstep(.968,1.,d));
+    float band=length(q*vec2(1.,4.7));
+    float rings=smoothstep(1.26,1.33,band)*(1.-smoothstep(1.79,1.86,band))
+       +smoothstep(1.94,1.98,band)*(1.-smoothstep(2.04,2.1,band));
+    if (d>.99||q.y<0.) tint+=rings*vec3(1.6,.89,2.1);
+  }
   return tint;
 }
 `;
@@ -33,6 +69,7 @@ vec3 gradeSky(vec3 radiance, vec3 direction, vec3 sunDir, int arena) {
 const daylight = new THREE.Vector3();
 const daylightHorizon = new THREE.Color();
 const arena = { value: 0 };
+const skyTime = { value: 0 };
 
 function initPanorama(texture) {
   // Sample the panorama directly instead of allocating another 6-face
@@ -46,6 +83,7 @@ function initPanorama(texture) {
       rotation: { value: new THREE.Matrix3().setFromMatrix4(rotation) },
       sunDir: { value: sunDirection },
       arena,
+      skyTime,
     },
     side: THREE.BackSide,
     depthWrite: false,
@@ -60,6 +98,7 @@ function initPanorama(texture) {
       uniform mat3 rotation;
       uniform vec3 sunDir;
       uniform int arena;
+      uniform float skyTime;
       varying vec3 vDir;
       ${skyGrade}
       void main() {
@@ -67,7 +106,7 @@ function initPanorama(texture) {
         vec3 p=rotation*dir;
         float longitude=dot(p.xz,p.xz)>1.e-12 ? atan(p.z,p.x) : 0.;
         vec2 uv=vec2(longitude*.15915494,asin(clamp(p.y,-1.,1.))*.31830989)+.5;
-        vec3 col=gradeSky(texture2D(panorama,uv).rgb,dir,sunDir,arena);
+        vec3 col=gradeSky(texture2D(panorama,uv).rgb,dir,sunDir,arena,skyTime);
         if(arena==2 && dir.y>.05) {
           vec2 cell=uv*vec2(265.,136.);
           float star=fract(sin(dot(floor(cell),vec2(13.1,71.77)))*4937.37);
@@ -218,7 +257,8 @@ export function initSky(renderer) {
   );
 }
 
-export function updateSky() {
+export function updateSky(dt = 0) {
+  skyTime.value += dt;
   if (!sunDirection.lengthSq()) return;
   center.set(player.pos.x, 0, player.pos.z);
   const texel = shadowSpan / sun.shadow.mapSize.x;

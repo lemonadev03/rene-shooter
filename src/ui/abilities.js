@@ -35,7 +35,8 @@ const slots = [
 let hintTime = 0;
 function activate(slot) {
   const { key } = slot;
-  if (state.mode !== "play" || state.powers[key] > 0) return;
+  if (state.game === "rush" || state.mode !== "play" || state.powers[key] > 0)
+    return;
   if (usePower(key)) {
     playCue(key);
     screenFX(key);

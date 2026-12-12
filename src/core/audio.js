@@ -145,15 +145,23 @@ let score;
 let musicEnabled = true;
 let lastPattern = -1,
   lastPhase = 0;
-const calls = ["breaker", "jets", "geyser"];
-const foreground = new Set([...calls, "phase", "nova", "stasis", "surge"]);
+const calls = ["breaker", "jets", "geyser", "smash"];
+const foreground = new Set([
+  ...calls,
+  "phase",
+  "sunrise",
+  "sunfall",
+  "nova",
+  "stasis",
+  "surge",
+]);
 const cues = new Map();
 
 export function setMusicEnabled(value) {
   musicEnabled = value;
   if (!value) score?.stop();
 }
-export function playCue(name) {
+export function playCue(name, gateIndex = 0) {
   if (!AC || AC.state !== "running" || muted || activeVoices.size >= GLOBAL_CAP)
     return false;
   let cue = cues.get(name);
@@ -167,6 +175,7 @@ export function playCue(name) {
   if (now - cue.last < 0.084) return false;
   const src = AC.createBufferSource();
   src.buffer = cue.buffer;
+  if (name === "gate") src.playbackRate.value = 2 ** ((gateIndex % 6) / 12);
   if (name === "kill")
     src.playbackRate.value = 2 ** (Math.min(7, state.combo - 1) / 12);
   if (name === "double" && player.jumps === 3) src.playbackRate.value = 1.26;
@@ -207,11 +216,15 @@ export function updateAudio(dt) {
   const pressure =
     state.mode === "upgrade"
       ? 0
-      : phase
-        ? phase + 1
-        : enemies.length >= 5
+      : state.game === "rush"
+        ? player.onGround
           ? 2
-          : 1;
+          : 3
+        : phase
+          ? phase + 1
+          : enemies.length >= 5
+            ? 2
+            : 1;
   score ??= createScore(AC, master);
   score.play(state.arena, pressure);
 }

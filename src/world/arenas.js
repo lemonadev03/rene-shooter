@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildHorizon } from "./horizons.js";
 import { ARENAS } from "../config/waves.js";
 import { addBox } from "../core/collision.js";
 import { colliders } from "../core/state.js";
@@ -142,27 +143,7 @@ function resort(group) {
 }
 
 function docks(group) {
-  // Container freighter and two lattice gantries across the bay.
-  const ship = frame(group, -21, 0, 61, 0.2);
-  ship.block(red, 0, 0, 0, 42, 3, 9);
-  ship.block(ink, 0, 2.65, 0, 42, 2.5, 9);
-  ship.block(cream, 12, 6.4, 0, 6, 5, 8);
-  ship.block(cream, 12, 9.2, 0, 8, 0.8, 9);
-  ship.block(ink, 12, 8.4, 0, 6.1, 0.9, 8.1);
-  ship.barrel(red, 15, 10.8, 0, 1, 3);
-  ship.barrel(ink, 15, 12.5, 0, 1, 0.5);
-  ship.barrel(cream, 11, 11.9, 0, 0.12, 5);
-  for (let i = 0; i < 5; i++)
-    for (let j = 0; j < (i % 2 ? 2 : 3); j++)
-      ship.block(
-        [red, teal, gold, 0x384979][(i + j) % 4],
-        -17 + 5.3 * i,
-        5 + j * 2.3,
-        -2,
-        5.15,
-        2.2,
-        3,
-      );
+  // The gantries share their positions with the moving dock hoists.
   function crane(x, z, yaw) {
     const { block } = frame(group, x, 0, z, yaw);
     for (const sign of [-1, 1]) {
@@ -177,8 +158,6 @@ function docks(group) {
     block(ink, 0, 28, 0, 1.8, 0.7, 2);
     block(cream, -6, 21.7, 0, 3, 2.6, 3);
     block(ink, -6, 22, 0, 3.1, 0.85, 3.1);
-    for (const s of [-1, 1]) block(ink, 15 + s * 2.5, 16, 0, 0.09, 8, 0.09);
-    block(red, 15, 10.7, 0, 6, 2.6, 2.4);
   }
   crane(27, 45, 0.05);
   crane(-54, 49, -0.56);
@@ -323,7 +302,7 @@ function atoll(group) {
   return wheel;
 }
 
-export function buildArenas(resortProps, resortColliders) {
+export function buildArenas(resortProps, resortColliders, drift) {
   const arenas = [resort, docks, atoll].map((build, i) => {
     const group = new THREE.Group();
     if (i === 0) group.add(resortProps);
@@ -333,7 +312,8 @@ export function buildArenas(resortProps, resortColliders) {
     const solids = colliders.splice(first);
     if (i === 0) solids.push(...resortColliders);
     mergeStaticChildren(group, wheel ? [wheel] : []);
-    return { group, solids, wheel };
+    const animate = buildHorizon(group, i, drift);
+    return { group, solids, wheel, animate };
   });
   templates.clear();
   return arenas;

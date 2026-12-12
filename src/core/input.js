@@ -71,8 +71,8 @@ export function initInput({ tryJump, tryDash, setWeapon }) {
       e.preventDefault();
       tryJump();
     }
-    if (e.code === "Digit1") setWeapon(1);
-    if (e.code === "Digit2") setWeapon(2);
+    if (S.game !== "rush" && e.code === "Digit1") setWeapon(1);
+    if (S.game !== "rush" && e.code === "Digit2") setWeapon(2);
     if (
       [
         "KeyW",

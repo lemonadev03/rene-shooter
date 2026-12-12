@@ -116,8 +116,8 @@ export const UNDERTOW = {
   ...MON[1],
   name: "THE UNDERTOW",
   s: 3.15,
-  hp: 1250,
-  speed: 3.4,
+  hp: 2350,
+  speed: 7.5,
   score: 2500,
   dmg: 18,
 };
@@ -148,3 +148,40 @@ export const VAULT_GRAVITY = 21;
 export const VAULT_DELAY = 0.48;
 /** Ordinary melee warning time before checking for contact (s). */
 export const STRIKE_DELAY = 0.24;
+
+/** Furthest distance at which the Undertow commits to an attack (m). */
+export const UNDERTOW_REACH = 30;
+/** How close the Undertow comes when advancing between attacks (m). */
+export const UNDERTOW_STANDOFF = 9;
+/** Time before the first Undertow attack (s). */
+export const UNDERTOW_RISE = 1.15;
+/** Windup by attack ID: breaker, jets, geyser, twin arms (s). */
+export const UNDERTOW_TELLS = [1.05, 0.88, 1.35, 1.2];
+/** Attack sequence by ID, repeated for the duration of the fight. */
+export const UNDERTOW_ATTACKS = [0, 3, 1, 2];
+/** Time to get clear of the arms once they start to fall (s). */
+export const SMASH_FALL = 0.2;
+/** Time from the impact until the arms retract (s). */
+export const SMASH_RECOVERY = 0.6;
+/** Radius of the single marked impact zone for both arms (m). */
+export const SMASH_RADIUS = 4;
+/** Damage from a twin arm impact (HP). */
+export const SMASH_DAMAGE = 20;
+/** Radius of each secondary geyser, relative to the central one (fraction). */
+export const SIDE_GEYSER_SCALE = 0.63;
+/** Distance between the central and side geysers (m). */
+export const SIDE_GEYSER_OFFSET = 6;
+/** Damage multiplier while the Undertow is armored (unitless). */
+export const UNDERTOW_ARMOR = 0.48;
+/** Damage multiplier while the Undertow's core is open (unitless). */
+export const UNDERTOW_OPEN = 1.7;
+/** Direct damage high enough to pierce the shell, including Sunfall (HP). */
+export const ARMOR_PIERCE = 300;
+/** Time the Undertow's core opens after an attack (s). */
+export const CORE_WINDOW = 2;
+/** Solar charge restored at each opening (% of full charge). */
+export const CORE_CHARGE = 30;
+/** Delay between recovering and winding up again by phase (s). */
+export const UNDERTOW_CHASE = [0, 0.7, 0.5, 0.3];
+/** Delay between water jets during a volley (s). */
+export const UNDERTOW_VOLLEY_GAP = 0.26;

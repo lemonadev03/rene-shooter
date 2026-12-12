@@ -112,6 +112,8 @@ export function prepareMonster(e) {
   if (e.undertow) {
     e.undertow.rig.visible = e.boss;
     for (const wave of e.undertow.waves) wave.visible = false;
+    for (const slot of e.undertow.marks)
+      slot.mark.visible = slot.plume.visible = false;
     e.creature.face.visible = !e.boss;
     const glow = e.glow.userData.glow;
     glow.color = e.boss ? 0x3cfff4 : 0x38bdf8;

@@ -389,7 +389,69 @@ const gestures = {
       sweep(0.72, 0.94, 185, 92, 0.1);
     },
   ],
-  // The three distinct calls match the boss's ring, volley, and geyser.
+  menu: [0.13, ({ sweep }) => sweep(0, 0.12, 445, 672, 0.1)],
+  gate: [
+    0.6,
+    ({ run, sweep }) => {
+      run([76, 83, 88], 0.045, 0.18);
+      sweep(0, 0.34, 415, 830, 0.074);
+    },
+  ],
+  launch: [
+    0.84,
+    ({ run, note, sweep }) => {
+      note("kick", 0, 42, 0.38);
+      sweep(0, 0.78, 98, 1174, 0.19);
+      run([62, 66, 69, 76, 81, 86], 0.08, 0.145);
+    },
+  ],
+  smash: [
+    0.96,
+    ({ sweep, note }) => {
+      for (const t of [0, 0.28]) {
+        note("kick", t, 32, 0.5);
+        sweep(t, 0.63, 380, 50, 0.18);
+        note("rim", t, 49, 0.13);
+      }
+    },
+  ],
+  shatter: [
+    0.65,
+    ({ run, note }) => {
+      note("hat", 0, 62, 0.25);
+      note("rim", 0.03, 57, 0.25);
+      run([96, 90, 83, 78], 0.031, 0.16);
+    },
+  ],
+  full: [
+    1,
+    ({ run, note }) => {
+      run([69, 76, 81, 85], 0.07, 0.2);
+      note("keys", 0.21, 88, 0.13, 0.7);
+    },
+  ],
+  sunrise: [
+    1.1,
+    ({ run, sweep, note }) => {
+      sweep(0, 1.1, 68, 880, 0.17);
+      sweep(0.12, 0.98, 102, 1320, 0.13);
+      run([54, 61, 66, 69, 73, 78, 81, 85], 0.106, 0.17);
+      note("kick", 0, 41, 0.25);
+    },
+  ],
+  sunfall: [
+    1.8,
+    ({ run, sweep, note }) => {
+      note("kick", 0, 35, 0.58);
+      note("kick", 0.095, 29, 0.4);
+      sweep(0, 1.1, 160, 31, 0.22);
+      sweep(0.07, 0.92, 220, 45, 0.17);
+      note("hat", 0.03, 22, 0.28);
+      run([86, 81, 76, 69], 0.07, 0.16);
+      for (const p of [50, 57, 66, 76]) note("keys", 0.17, p, 0.12, 1.5);
+    },
+  ],
+  // Patterns emitted by The Undertow.
   breaker: [
     0.78,
     ({ sweep, note }) => {
