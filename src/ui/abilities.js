@@ -5,6 +5,7 @@ import { COOLDOWNS, STASIS_DURATION } from "../config/powers.js";
 import { usePower } from "../player/powers.js";
 import { screenFX } from "../vfx/screen.js";
 import { iconEl } from "./icons.js";
+import { breaker, tryBreaker } from "../player/breaker.js";
 
 const slots = [
   {
@@ -31,13 +32,24 @@ const slots = [
     label: "Surge",
     effect: "Chain lightning between targets",
   },
+  {
+    key: "reversal",
+    code: "KeyG",
+    icon: "shield-star",
+    color: "#47ffbd",
+    label: "Reversal",
+    effect: "Block just before impact to counter",
+  },
 ];
 let hintTime = 0;
 function activate(slot) {
   const { key } = slot;
   if (state.game === "rush" || state.mode !== "play" || state.powers[key] > 0)
     return;
-  if (usePower(key)) {
+  if (key === "reversal") {
+    if (!tryBreaker()) return;
+    hintTime = 0;
+  } else if (usePower(key)) {
     playCue(key);
     screenFX(key);
     slot.button.animate(
@@ -72,13 +84,15 @@ export function initAbilities() {
       if (event.detail === 0) activate(slot);
     });
     $("abilities").append(button);
-    const item = document.createElement("div");
-    item.append(
-      iconEl(slot.icon, slot.color, 20),
-      hotkey.cloneNode(true),
-      slot.label + " · " + slot.effect,
-    );
-    $("powerGuide").append(item);
+    if (slot.key !== "reversal") {
+      const item = document.createElement("div");
+      item.append(
+        iconEl(slot.icon, slot.color, 20),
+        hotkey.cloneNode(true),
+        slot.label + " · " + slot.effect,
+      );
+      $("powerGuide").append(item);
+    }
     Object.assign(slot, { button, timer, fill });
   }
   addEventListener("keydown", (event) => {
@@ -100,11 +114,12 @@ export function updateAbilities(dt, reset = false) {
   if (!hintTime && hint.textContent) hint.textContent = "";
   for (const slot of slots) {
     const { key, button, fill, timer } = slot;
-    const left = state.powers[key];
+    const guard = key === "reversal";
+    const left = guard ? breaker.cooldown : state.powers[key];
     const frozen = key === "stasis" && state.stasis > 0;
     const number = Math.ceil(frozen ? state.stasis : left);
     if (slot.number !== number || slot.frozen !== frozen) {
-      if (slot.number > 0 && !number && dt > 0) playCue("ready");
+      if (!guard && slot.number > 0 && !number && dt > 0) playCue("ready");
       timer.textContent = number ? number + "s" : "";
       button.classList.toggle("used", left > 0);
       button.classList.toggle("frozen", frozen);
@@ -114,7 +129,9 @@ export function updateAbilities(dt, reset = false) {
     if (left > 0 || slot.last !== left) {
       fill.style.transform =
         "scaleX(" +
-        (frozen ? state.stasis / STASIS_DURATION : 1 - left / COOLDOWNS[key]) +
+        (frozen
+          ? state.stasis / STASIS_DURATION
+          : 1 - left / (guard ? breaker.duration : COOLDOWNS[key])) +
         ")";
       slot.last = left;
     }

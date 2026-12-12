@@ -36,7 +36,7 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 
 ## Game modes
 
-Use Campaign, Sky Rush and Boss duel in the menu. Endless continues a campaign win. Sunfall is the charged solar strike. Shatter is a dash through a frozen enemy. Keep Sky Rush independent of wave timers, combat controls and the viewmodel. Reset the course, ghost, Sunfall, active powers and tracked targets on restart or arena change. Campaign travel preserves upgrades and stored solar power.
+Use Campaign, Sky Rush and Boss duel in the menu. Endless continues a campaign win. Sunfall is the charged solar strike. Shatter is a dash through a frozen enemy. Keep Sky Rush independent of wave timers, combat controls and the viewmodel. Reset the course, ghost, Sunfall, active powers and tracked targets on restart or arena change. Campaign travel preserves upgrades and stored solar power. Reversal intercepts one hit through the controller damage hook. Reset Reversal and Overdrive at each arena change, and keep trophies earned during travel in the run summary.
 
 ## Tuning and rendering
 

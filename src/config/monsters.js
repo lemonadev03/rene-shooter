@@ -185,3 +185,6 @@ export const CORE_CHARGE = 30;
 export const UNDERTOW_CHASE = [0, 0.7, 0.5, 0.3];
 /** Delay between water jets during a volley (s). */
 export const UNDERTOW_VOLLEY_GAP = 0.26;
+
+/** Maximum horizontal range for the offscreen threat arrow, metres. */
+export const FLANK_RANGE = 8;

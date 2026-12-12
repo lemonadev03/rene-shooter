@@ -125,6 +125,11 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
 <link rel="modulepreload" href="src/enemies/waveComposition.js">
 <link rel="modulepreload" href="src/enemies/waterCreature.js">
 <link rel="modulepreload" href="src/enemies/waves.js">
+<link rel="modulepreload" href="src/config/breaker.js">
+<link rel="modulepreload" href="src/player/breaker.js">
+<link rel="modulepreload" href="src/ui/trophies.js">
+<link rel="modulepreload" href="src/world/festival.js">
+<link rel="modulepreload" href="src/vfx/breakers.js">
 <link rel="modulepreload" href="src/main.js">
 <link rel="modulepreload" href="src/config/powers.js">
 <link rel="modulepreload" href="src/player/powers.js">
@@ -171,10 +176,12 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
 <!-- HUD -->
 <div id="hud" class="hidden">
   <div id="cross"><span></span><span></span><span></span><span></span><i></i></div>
+  <div id="flank" class="hidden" aria-hidden="true"></div>
   <div id="hitmark">✕</div>
   <div class="top-left">
     <div id="location">Sunbreak Bay</div>
     <div id="wavePill">WAVE 1</div>
+    <div id="route" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="enemiesLeft">6 left</div>
     <div id="puStack"></div>
   </div>
@@ -183,7 +190,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   <button id="pauseBtn" aria-label="Pause" title="Pause (P)">Ⅱ</button>
   <div class="top-right">
     <div id="score">0</div><div class="label">SCORE</div>
-    <div id="combo"></div>
+    <div id="combo"></div><div id="overdrive" class="hidden"><b>Overdrive</b><i></i></div>
   </div>
   <div id="banner" class="hidden"><h2 id="bannerTitle">WAVE 1</h2><p id="bannerSub">Water monsters inbound.</p></div>
   <div id="oceanWarn" class="hidden"></div>
@@ -196,13 +203,13 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
     <div id="hint">Low charge · Find a gold ring</div>
   </div>
   <div class="bottom-right">
-    <div class="gunName">SOLAR SOAKER <span>SUN-DRY 3000</span></div>
-    <div id="ammo">100% <small>HEAT RAY</small></div>
+    <div id="ammo" role="status">HEAT RAY</div>
     <div class="slots"><div class="slot on"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" fill="#fff"/></svg><small>1 Heat Ray</small></div><div class="slot" id="slotBurst"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,120a44,44,0,1,1,44-44A44.05,44.05,0,0,1,128,120Zm60,8a44,44,0,1,0,44,44A44.05,44.05,0,0,0,188,128ZM68,128a44,44,0,1,0,44,44A44.05,44.05,0,0,0,68,128Z" fill="#fff"/></svg><small>2 Sponge</small></div></div>
   </div>
   <div id="abilities"></div>
   <button id="sunfall" aria-label="Sunfall (V)" title="Sunfall (V) · Launch a solar strike"><i></i><strong>Sunfall</strong><b></b><kbd>V</kbd></button>
   <div id="duelTime"></div>
+  <div id="counter" role="status" class="hidden"></div>
   <div id="combatText" role="status"></div>
   <div id="race">
     <div id="raceStats"><b id="raceTime"></b><span id="gateCount"></span></div>
@@ -212,6 +219,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
     <div id="racePrompt"></div>
     <div id="speed"><b></b> km/h</div>
   </div>
+  <div id="trophyToast" role="status" class="hidden"></div>
   <div id="powerHint"></div>
   <div id="killFeed"></div>
   <!-- touch -->
@@ -221,19 +229,37 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
 
 <!-- Title -->
 <div id="title">
-  <div class="art"><div class="sparks" aria-hidden="true"></div><h1>RENE<br><span>SHOOTER</span></h1></div>
+  <div class="art" aria-hidden="true"><i></i><i></i><i></i><div class="sparks"></div></div>
+  <h1 aria-label="Rene Shooter">
+  <svg aria-hidden="true" viewBox="-24 -18 535 292" fill-rule="evenodd" stroke-linejoin="round">
+    <defs>
+      <linearGradient id="ice" x2="0" y2="1"><stop offset=".44" stop-color="white"/><stop offset="1" stop-color="#91efff"/></linearGradient>
+      <linearGradient id="shine" x2="0" y2="1"><stop stop-color="#fff773"/><stop offset=".53" stop-color="#ffda16"/><stop offset="1" stop-color="#ff9312"/></linearGradient>
+      <g id="rene" transform="translate(12 0) scale(1.63 1.64)"><path transform="translate(0 0)" d="M0 0H50L62 12V44L50 54L64 80H39L26 55H22V80H0ZM22 18V37H40V18Z"/><path transform="translate(69 0)" d="M0 0H58V18H22V31H53V48H22V62H58V80H0Z"/><path transform="translate(138 0)" d="M0 0H22L42 40V0H63V80H42L21 40V80H0Z"/><path transform="translate(207 0)" d="M0 0H58V18H22V31H53V48H22V62H58V80H0Z"/></g>
+      <g id="shooter" transform="translate(0 137) scale(1 1.22)"><path transform="translate(0 0)" d="M12 0H60V19H22V30H49L61 42V68L49 80H0V61H39V49H11L0 38V12Z"/><path transform="translate(69 0)" d="M0 0H22V30H40V0H62V80H40V49H22V80H0Z"/><path transform="translate(138 0)" d="M12 0H51L63 12V68L51 80H12L0 68V12ZM22 19V61H41V19Z"/><path transform="translate(207 0)" d="M12 0H51L63 12V68L51 80H12L0 68V12ZM22 19V61H41V19Z"/><path transform="translate(276 0)" d="M0 0H65V20H44V80H21V20H0Z"/><path transform="translate(345 0)" d="M0 0H58V18H22V31H53V48H22V62H58V80H0Z"/><path transform="translate(414 0)" d="M0 0H50L62 12V44L50 54L64 80H39L26 55H22V80H0ZM22 18V37H40V18Z"/></g>
+      <g id="mark"><use href="#rene"/><use href="#shooter"/></g>
+    </defs>
+    <use href="#mark" stroke="#11dcff" stroke-width="19" y="13"/>
+    <use href="#mark" stroke="#06133d" stroke-width="17" y="10"/>
+    <use href="#mark" stroke="#06133d" stroke-width="16"/>
+    <use href="#mark" fill="#058ee4" y="6"/><use href="#rene" fill="url(#ice)"/>
+    <use href="#shooter" fill="#db420b" y="6"/><use href="#shooter" fill="url(#shine)"/>
+    <path fill="white" d="M-4 32L8 9 35 3 11-3 4-22 -2-4 -20 5 -4 10Z M425 142l10-16 24-6-22-5-5-17-6 17-17 7 16 4Z"/>
+  </svg>
+  </h1>
   <div id="tip"><b>Nova</b> blasts nearby enemies</div>
   <div class="utility">
-    <button class="helpBtn">How to play</button>
-    <button class="soundBtn">Sound on</button><button class="musicBtn">Music on</button>
-
+    <button id="cabinet" title="Trophies" aria-label="Trophies"><span>0 / 12</span></button>
+    <button class="helpBtn" title="How to play" aria-label="How to play"></button>
+    <button class="soundBtn" title="Sound" aria-label="Sound"></button>
+    <button class="musicBtn" title="Music" aria-label="Music"></button>
   </div>
   <div class="deck">
     <div id="loadTrack" role="progressbar" aria-label="Game preparation" aria-valuemin="0" aria-valuemax="100"><i></i></div>
     <div class="modes" role="group" aria-label="Game mode">
-      <button data-mode="campaign" aria-pressed="true"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M32 2l5 13 14-6-6 14 13 5-13 6 5 12-12-5-6 15-6-14-14 6 5-13-14-6 13-6-6-14 15 6z"/><circle cx="31" cy="29" r="11" fill="var(--ink)"/><path d="M30 20L22 33h7l-1 6 11-13h-8l3-6z"/></svg>Campaign</button>
-      <button data-mode="rush" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M4 8h14l15 21-24 23H0l18-23zm23 0h14l15 21-24 23H18l23-23z"/></svg>Sky Rush</button>
-      <button data-mode="duel" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M1 6l15 10L22 4l8 12 9-12 6 12L59 6l-6 24-5 9 8 11-16-7-10 13-10-13-16 7 8-12-6-9z"/><path fill="var(--ink)" d="M11 25Q29 15 49 25Q31 50 11 25Z"/><circle cx="30" cy="29" r="7"/></svg>Boss duel</button>
+      <button data-mode="campaign" aria-pressed="true"><span><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M32 2l5 13 14-6-6 14 13 5-13 6 5 12-12-5-6 15-6-14-14 6 5-13-14-6 13-6-6-14 15 6z"/><circle cx="31" cy="29" r="11" fill="var(--ink)"/><path d="M30 20L22 33h7l-1 6 11-13h-8l3-6z"/></svg>Campaign</span></button>
+      <button data-mode="rush" aria-pressed="false"><span><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M4 8h14l15 21-24 23H0l18-23zm23 0h14l15 21-24 23H18l23-23z"/></svg>Sky Rush</span></button>
+      <button data-mode="duel" aria-pressed="false"><span><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M1 6l15 10L22 4l8 12 9-12 6 12L59 6l-6 24-5 9 8 11-16-7-10 13-10-13-16 7 8-12-6-9z"/><path fill="var(--ink)" d="M11 25Q29 15 49 25Q31 50 11 25Z"/><circle cx="30" cy="29" r="7"/></svg>Boss duel</span></button>
     </div>
     <div class="launch">
       <div class="setting">
@@ -270,18 +296,23 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
     </div>
     <div class="touchHelp">Move with the left stick. Drag on the right to look. Drag the fire button to aim while firing, tap a weapon to switch and tap jump again in midair.</div>
     <div id="powerGuide"></div><div id="ultimateGuide"><b>Sunfall</b> (V) · Aerial kills charge your solar strike faster.</div></div><div>
-    <p><b>Campaign</b> has five waves. Beat The Undertow to unlock Endless. In Boss duel, aim for the golden eye.</p>
+    <p><b>Reversal</b> (G) blocks a hit. Time it just before impact to send a wave back and refill charge.</p>
+    <p><b>Campaign</b> · A 5× combo gives you free rapid fire. Beat The Undertow to unlock Endless.</p>
     <p><b>Sun pools</b> recharge your blaster. Dash through frozen enemies to shatter them. A short swim heals. Stay too long and the current hurts.</p>
     <p><b>Sky Rush</b> is a time trial. Run through the hoops, ride orange launch pads and race your ghost. Each hoop resets your dash.</p></div></div>
     <button class="primary">Close</button>
   </form>
 </dialog>
 
+<dialog id="trophies" aria-labelledby="caseTitle">
+  <form method="dialog"><h2 id="caseTitle" tabindex="-1" autofocus>Trophies</h2><div id="collection"></div><button class="primary">Close</button></form>
+</dialog>
 <!-- Death / Victory -->
 <div id="end" class="screen hidden">
   <h1 id="endTitle">WIPED OUT</h1><p id="endSub"></p>
   <div class="stats" id="totals"><div><b id="stScore">0</b><span>SCORE</span></div><div><b id="stWave">1</b><span>WAVE</span></div><div><b id="stKills">0</b><span>EVAPORATED</span></div></div>
   <div id="runStats"></div>
+  <div id="earned"></div>
   <div id="endBest"></div><div class="endActions"><button class="primary hidden" id="endless">Endless</button><button class="primary hidden" id="nextCourse">Next course</button><button class="primary" id="againBtn"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z" fill="#0b1f4b"/></svg><span>Play again</span></button></div>
   <div class="shareRow"><button class="home">Main menu</button><button class="shareBtn">Share game</button><button class="shareBtn" id="shareScore" type="button">Share score</button></div>
 </div>

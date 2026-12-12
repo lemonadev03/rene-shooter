@@ -27,7 +27,7 @@ export const WAVE_CLEAR_CHARGE = 50;
 /** Timed encounter hints, indexed by wave. */
 export const WAVE_SUBS = [
   "",
-  "Hold fire to evaporate the swarm. Kills restore charge.",
+  "Hold fire to attack. Chain five kills for Overdrive.",
   "Keep clear of Gushers. Jump over the Brute’s slam.",
   "Dodge the jets. Puddlers split in two.",
   "Take out the Rain Shaman before it heals the pack.",

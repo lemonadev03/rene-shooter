@@ -50,6 +50,37 @@ export function setArena(index) {
   setOceanPalette(index);
 }
 
+// Curved valances use the same pole and footprint as the old cone. Separate
+// panels give the alternating fabric colours sharp boundaries in one draw.
+function parasol(color) {
+  const geometry = new THREE.BufferGeometry();
+  const xyz = [],
+    colors = [];
+  const dye = new THREE.Color(color),
+    canvas = new THREE.Color(0xfff5d8);
+  function vertex(point, tint) {
+    xyz.push(...point);
+    colors.push(tint.r, tint.g, tint.b);
+  }
+  function rim(i, h) {
+    const a = (i * Math.PI) / 10;
+    return [1.9 * Math.sin(a), -0.325 - h, 1.9 * Math.cos(a)];
+  }
+  for (let j = 0; j < 20; j++) {
+    const tint = j % 4 < 2 ? dye : canvas;
+    const a = rim(j, 0),
+      b = rim(j + 1, 0),
+      c = rim(j, 0.07 + (j % 2) * 0.18),
+      d = rim(j + 1, 0.07 + ((j + 1) % 2) * 0.18);
+    for (const point of [[0, 0.325, 0], a, b, a, c, b, b, c, d])
+      vertex(point, tint);
+  }
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(xyz, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 export function initBeach() {
   const surfaces = createBeachMaterials();
   initScatter();
@@ -223,7 +254,7 @@ export function initBeach() {
   const drift = [rand(0, 6), rand(0, 6), rand(0, 6)];
   // coconut palms (photoreal, merged into three meshes in palms.js)
   const palms = createPalmBatch();
-  [
+  const anchors = [
     [-20, -28],
     [-32, -12],
     [-26, 8],
@@ -236,7 +267,7 @@ export function initBeach() {
     [44, -24],
     [6, 10],
     [-14, 12],
-  ].forEach(([x, z]) =>
+  ].map(([x, z]) =>
     palms.add(
       x,
       z,
@@ -246,6 +277,7 @@ export function initBeach() {
     ),
   );
   palms.build();
+  const beachfront = anchors.filter((p) => p.z > 0).sort((a, b) => a.x - b.x);
   const shared = colliders.length;
   // umbrellas + towels + beach balls
   const umbCols = [0xff4d6d, 0xffb020, 0x00b4d8, 0x7c3aed, 0xff6b35];
@@ -255,8 +287,8 @@ export function initBeach() {
     const pole = cyl(0.05, 0.05, 2.6, mat(0xdddddd, 0.4, 0.6), 0, 1.3, 0);
     g.add(pole);
     const top = new THREE.Mesh(
-      new THREE.ConeGeometry(1.9, 0.65, 10, 1, true),
-      mat(c, 0.6, 0, { side: THREE.DoubleSide }),
+      parasol(c),
+      mat(0xffffff, 0.6, 0, { side: THREE.DoubleSide, vertexColors: true }),
     );
     top.position.y = 2.6;
     top.castShadow = true;
@@ -267,7 +299,22 @@ export function initBeach() {
     const pt = g.localToWorld(V3(0, 2.1, 0));
     addSeg(x, z, pt.x, pt.z, 0.2, 2.6);
 
-    const tow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2), mat(c, 0.9));
+    const cloth = new THREE.PlaneGeometry(1.1, 2, 1, 24);
+    const dye = new THREE.Color(c);
+    const threads = [];
+    for (let i = 0; i <= 24; i++) {
+      const border = Math.min(i, 24 - i);
+      const yarn =
+        border === 1 || border === 3 || border === 4
+          ? [1, 0.95, 0.78]
+          : dye.toArray();
+      threads.push(...yarn, ...yarn);
+    }
+    cloth.setAttribute("color", new THREE.Float32BufferAttribute(threads, 3));
+    const tow = new THREE.Mesh(
+      cloth,
+      mat(0xffffff, 0.9, 0, { vertexColors: true }),
+    );
     tow.rotation.x = -Math.PI / 2;
     tow.rotation.z = rand(0, 3);
     tow.position.set(x + 1.2, 0.03, z + 0.6);
@@ -281,7 +328,23 @@ export function initBeach() {
     [20, 10],
     [-24, 2],
   ].forEach(([x, z], i) => umbrella(x, z, umbCols[i]));
-  // Kickable beach balls share collision state with the player.
+  // Keep the rotating seams crisp. All five kickable balls share one shell.
+  const shell = new THREE.SphereGeometry(0.42, 18, 14).toNonIndexed();
+  const { uv } = shell.attributes;
+  const bands = [
+    0xfff8dc, 0xff292c, 0xfff8dc, 0x069bea, 0xfff8dc, 0xffb800,
+  ].map((c) => new THREE.Color(c));
+  const panels = new Uint8Array(uv.count * 3);
+  for (let j = 0; j < uv.count; j += 3) {
+    const center = (uv.getX(j) + uv.getX(j + 1) + uv.getX(j + 2)) / 3;
+    const dye = bands[Math.floor(center * bands.length)];
+    for (let k = j; k < j + 3; k++) {
+      panels[k * 3] = Math.round(dye.r * 255);
+      panels[k * 3 + 1] = Math.round(dye.g * 255);
+      panels[k * 3 + 2] = Math.round(dye.b * 255);
+    }
+  }
+  shell.setAttribute("color", new THREE.Uint8BufferAttribute(panels, 3, true));
   [
     [-18, -9],
     [22, -6],
@@ -289,7 +352,13 @@ export function initBeach() {
     [16, -24],
     [-28, -18],
   ].forEach(([x, z], i) => {
-    const b = sph(0.42, mat(umbCols[i], 0.25), x, 0.42, z);
+    const tint = new THREE.Color(umbCols[i]).lerp(
+      new THREE.Color(0xffffff),
+      0.74,
+    );
+    const b = new THREE.Mesh(shell, mat(tint, 0.25, 0, { vertexColors: true }));
+    b.position.set(x, 0.42, z);
+    b.castShadow = true;
     resort.add(b);
     resortBalls.push({ m: b, home: b.position.clone(), vx: 0, vz: 0 });
   });
@@ -358,19 +427,24 @@ export function initBeach() {
     mergeStaticChildren(g);
   }
   // crates (rock scans and their footprints are registered in scatter.js)
-  const crates = new THREE.Group();
-  resort.add(crates);
-  [
+  const stack = [
     [4, -20],
     [5.2, -20],
     [-22, -26],
-  ].forEach(([x, z]) => {
-    const cr = box(1, 1, 1, mat(0xb08954, 0.85), x, 0.5, z);
-    crates.add(cr);
+  ];
+  const crates = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(),
+    mat(0xb08954, 0.85),
+    stack.length,
+  );
+  crates.castShadow = crates.receiveShadow = true;
+  const placement = new THREE.Matrix4();
+  stack.forEach(([x, z], i) => {
+    crates.setMatrixAt(i, placement.makeTranslation(x, 0.5, z));
     addBox(x, z, 0.5, 0.5, 0, 1, 0, true);
   });
-  mergeStaticChildren(crates);
-  arenas = buildArenas(resort, colliders.splice(shared), drift);
+  resort.add(crates);
+  arenas = buildArenas(resort, colliders.splice(shared), drift, beachfront);
 }
 export function updateBeach(_dt, t) {
   updateSandQuality();

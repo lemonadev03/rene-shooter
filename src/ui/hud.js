@@ -1,5 +1,6 @@
 import { $, titleCase } from "../core/utils.js";
-import { state as S } from "../core/state.js";
+import { FLANK_RANGE } from "../config/monsters.js";
+import { state as S, enemies, player, look, camera } from "../core/state.js";
 import { beep } from "../core/audio.js";
 import { iconEl } from "./icons.js";
 const EL = {
@@ -44,9 +45,7 @@ function setWeapon(w) {
   document
     .querySelectorAll(".slot")
     .forEach((el, i) => el.classList.toggle("on", i === w - 1));
-  $("ammo").querySelector("small").textContent =
-    w === 1 ? "HEAT RAY" : "SPONGE";
-  $("ammo").firstChild.nodeValue = Math.ceil(S.water) + "% ";
+  $("ammo").textContent = w === 1 ? "HEAT RAY" : "SPONGE";
   beep(w === 1 ? 500 : 350, 0.08, "square", 0.05);
 }
 // share (Web Share API with clipboard fallback)
@@ -182,6 +181,53 @@ function placeBanner() {
   bannerEl.style.top = `${Math.max(window.innerHeight * 0.21, below)}px`;
 }
 
+// The radar shows the whole beach. Point at the closest unseen attacker
+// as it enters melee range, prioritising enemies winding up an attack.
+const flank = $("flank");
+let bearing;
+export function updateFlank(reset = false) {
+  let target,
+    urgent = false,
+    best = FLANK_RANGE * FLANK_RANGE;
+  if (!reset && S.game === "campaign" && S.stasis <= 0) {
+    const dx = Math.sin(look.yaw),
+      dz = Math.cos(look.yaw);
+    const halfWidth = Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+    for (const e of enemies) {
+      if (e.dead || e.boss) continue;
+      const x = e.pos.x - player.pos.x,
+        z = e.pos.z - player.pos.z;
+      const d = x * x + z * z;
+      if (
+        d > FLANK_RANGE * FLANK_RANGE ||
+        Math.abs(dx * z - dz * x) <= (x * dx + z * dz) * halfWidth
+      )
+        continue;
+      const attack = e.tell.visible;
+      if ((urgent && !attack) || (urgent === attack && d >= best)) continue;
+      best = d;
+      urgent = attack;
+      target = e;
+    }
+  }
+  if (!target) {
+    if (bearing !== undefined) {
+      flank.classList.add("hidden");
+      bearing = undefined;
+    }
+    return;
+  }
+  const angle =
+    look.yaw -
+    Math.atan2(target.pos.x - player.pos.x, target.pos.z - player.pos.z);
+  const step = Math.round((angle * 180) / Math.PI);
+  if (step !== bearing) {
+    flank.style.transform = "translate(-50%,-50%) rotate(" + step + "deg)";
+    flank.classList.remove("hidden");
+    bearing = step;
+  }
+  flank.classList.toggle("urgent", urgent);
+}
 export function updateHud(frame, powerupTypes, force = false) {
   if (force || frame - _hudFrame >= 5) {
     _hudFrame = frame;
@@ -189,9 +235,7 @@ export function updateHud(frame, powerupTypes, force = false) {
     setWidth("hpBar", S.hp + "%");
     setText("hpTxt", Math.ceil(S.hp));
     setWidth("waterBar", S.water + "%");
-    const charge = Math.ceil(S.water) + "%";
-    if (_last.waterTxt !== charge)
-      $("ammo").firstChild.nodeValue = charge + " ";
+    const charge = S.overdrive > 0 ? "∞" : Math.ceil(S.water) + "%";
     setText("waterTxt", charge);
     setText("score", S.score.toLocaleString());
 

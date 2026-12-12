@@ -1,6 +1,10 @@
 import { on } from "../core/events.js";
-import { input, state } from "../core/state.js";
-import { DASH_DURATION } from "../config/player.js";
+import { input, player, state } from "../core/state.js";
+import {
+  DASH_DURATION,
+  SLIDE_DURATION,
+  SPRINT_SPEED,
+} from "../config/player.js";
 import { NOVA_DURATION, STASIS_DURATION } from "../config/powers.js";
 
 // A single transient layer behind the HUD. Re-triggering an effect rewinds it
@@ -78,13 +82,17 @@ export function resetScreenFX() {
   active = false;
 }
 
-export function screenFX(name) {
-  if (name === "win") resetScreenFX();
+function showLayer() {
   if (!active) {
     if (!w) resize();
     canvas.style.display = "block";
     active = true;
   }
+}
+
+export function screenFX(name) {
+  if (name === "win") resetScreenFX();
+  showLayer();
   if (name === "win") {
     canvas.style.zIndex = "12";
     titleBounds = null;
@@ -110,12 +118,43 @@ function diamond(x, y, r, color) {
   ctx.fill();
 }
 
+// Crescent-shaped tongues follow the solar front. Two sweeps of the same
+// ellipse meet at the tail so its hard, white-hot leading edge tapers out.
+function corona(rx, ry, p) {
+  for (let i = 0; i < 8; i++) {
+    const a = (i * tau) / 8 + 1.4 * p;
+    const b = a + 0.68;
+    const r = 1 + 0.08 * (i % 2);
+    const thickness = (1 - p) * (i % 2 ? 0.07 : 0.115);
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h / 2, rx * r, ry * r, 0, a, b);
+    ctx.lineTo(
+      w / 2 + rx * (r + thickness) * Math.cos(b - 0.13),
+      h / 2 + ry * (r + thickness) * Math.sin(b - 0.13),
+    );
+    ctx.quadraticCurveTo(
+      w / 2 + rx * (r + thickness) * Math.cos(a + 0.29),
+      h / 2 + ry * (r + thickness) * Math.sin(a + 0.29),
+      w / 2 + rx * r * Math.cos(a),
+      h / 2 + ry * r * Math.sin(a),
+    );
+    ctx.fillStyle = i % 2 ? "#ff6b17ba" : "#ffce18d9";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h / 2, rx * r, ry * r, 0, a + 0.12, b);
+    ctx.lineWidth = unit * 0.005;
+    ctx.strokeStyle = "#ffffcc";
+    ctx.stroke();
+  }
+}
+
 function burst(name, p) {
   const nova = name === "nova";
   const count = nova ? 42 : 12;
   const distance = 1 - (1 - p) ** 3;
   const rx = nova ? w * (0.13 + distance * 0.53) : 26 + distance * 40;
   const ry = nova ? h * (0.13 + distance * 0.53) : rx;
+  if (nova) corona(rx, ry, p);
   ctx.beginPath();
   ctx.ellipse(w / 2, h / 2, rx, ry, 0, 0, tau);
   ctx.strokeStyle = nova ? "#ffbb17a0" : "#ff8539";
@@ -131,6 +170,36 @@ function burst(name, p) {
       y = h / 2 + ry * d * Math.sin(a);
     diamond(x, y, (nova ? 16 : 8) * (1 - p), i % 2 ? "#ffb314" : "#fffadb");
   }
+}
+
+// Boosts and slides shear two ribbons past each side of the camera. Confine
+// the whole wake to the outer fifth of the display, even in portrait.
+function wake(speed) {
+  const reach = Math.min(w * 0.2, unit * 0.3);
+  ctx.save();
+  for (let side = 0; side < 2; side++) {
+    for (let i = 0; i < 5; i++) {
+      const seed = noise[i + 10 * side];
+      const t = (state.time * 1.9 + seed + i * 0.2) % 1;
+      const x = reach * (1 - t);
+      const rise = i % 2 ? -0.27 : 0.29;
+      const y = h * (0.52 + rise * (0.44 + t) + (seed - 0.5) * 0.15);
+      const width = unit * (i % 2 ? 0.006 : 0.011) * speed;
+      const tail = reach * Math.min(t, 0.55);
+      const dy = h * rise * Math.min(t, 0.33);
+      ctx.globalAlpha = speed * Math.sin(t * Math.PI);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + tail * 0.32, y - dy * 0.8, x + tail, y - dy);
+      ctx.quadraticCurveTo(x + tail * 0.32, y - dy * 0.8 + width, x, y + width);
+      ctx.fillStyle = i % 2 ? "#e0ffff" : "#41f4ff";
+      ctx.fill();
+      diamond(x, y, width * 1.4, "#ffffff");
+    }
+    ctx.translate(w, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.restore();
 }
 
 // Each side has its own coordinate system, with +Y pointing into the frame.
@@ -271,9 +340,18 @@ function celebrate(p, win) {
 }
 
 export function updateScreenFX(dt) {
+  const speed =
+    state.mode === "play" && !reduce.matches && !player.aiming
+      ? Math.max(
+          Math.min(1, (player.speedNow - SPRINT_SPEED) / 9),
+          Math.sin((player.sliding * Math.PI) / SLIDE_DURATION) * 0.8,
+        )
+      : 0;
+  if (speed > 0.05) showLayer();
   if (!active) return;
   ctx.clearRect(0, 0, w, h);
-  let visible = false;
+  let visible = speed > 0.05;
+  if (visible) wake(speed);
   for (const name of names) {
     if (age[name] >= duration[name]) continue;
     visible = true;

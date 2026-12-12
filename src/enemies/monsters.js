@@ -1,3 +1,4 @@
+import { emit } from "../core/events.js";
 import { enemyScaleWave } from "../config/waves.js";
 import * as THREE from "three";
 import { clamp, rand, titleCase } from "../core/utils.js";
@@ -265,6 +266,9 @@ export function updateMonsters(dt, t, fireWaterJet) {
       }
       if (e.hp <= 0) {
         killEnemy(e, true);
+        // No projectile or power owns this kill. Notify the combo and VFX
+        // listeners here so a sun pool can finish a chain, too.
+        emit("kill", { pos: e.pos, enemy: e });
         continue;
       }
     }
