@@ -8,6 +8,7 @@ GitHub Pages serves this Three.js beach game straight from `main`. Use native br
 - Cleanup must preserve gameplay, visuals, random-call order, frame order and restarts. Compare affected behavior and both labs directly. A smoke pass alone cannot prove equivalence.
 - Freeze spawn and next-wave timers while `document.hidden`. New wall-clock gameplay timers should use `scheduleTimer` in [waves.js](src/enemies/waves.js). The `visibilitychange` handler in `src/main.js` calls `pauseWaveTimers` and `resumeWaveTimers`. See the [manual browser check](README.md#hidden-tab-check). Playwright keeps pages visible.
 - Reset new per-run state in the appropriate `startGame` hooks (`resetWaves`, `resetInput`, `resetController`, `hideBanner`). Keep the exact win and loss titles in `warmDom` (`src/warmup.js`) in sync with `gameOver` (`src/main.js`) for prepainting.
+- Keep first-person hands parked until the rig has separate fingers, knuckles and nails, bare brown arms and a license allowing use in a public web game.
 - See [open work](OPEN.md) for outstanding checks and performance measurements.
 
 ## Local checks
@@ -18,7 +19,7 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 - `npm run lint` checks source, scripts and inline HTML scripts. New warnings above each rule's ceiling fail.
 - Run `npm run format` instead of hand-formatting. Prettier writes source, scripts, tests and `eslint.config.mjs`. HTML, CSS and Markdown are ignored. Verify with `npm run format:check`.
 - `npm run check` checks syntax, import maps, paths, named exports and preloads.
-- `npm run typecheck` checks types without emitting files (`tsc --noEmit`). Coverage is limited to [tsconfig.json](tsconfig.json) `include`. Add `// @ts-check` and JSDoc types, then add each new file to that list.
+- `npm run typecheck` checks types without emitting files (`tsc --noEmit`). Coverage is limited to [tsconfig.json](tsconfig.json) `include`. To opt a file in, add `// @ts-check` and JSDoc types, then add it to that list.
 - `npm test` runs `test/*.test.mjs`. Tests import only `src/config/*` and `src/enemies/waveComposition.js`. Keep both loadable in plain Node without the DOM or `three`.
 - `npm run smoke` plays waves 1 and 2 and fails on page or console errors or `#err` text. Smoke and e2e default to software WebGL. On a Mac use `SMOKE_GPU=metal npm run smoke` or `E2E_GPU=metal npm run e2e` for the GPU.
 - `npm run e2e` runs every block in order. `E2E_QUALITY` defaults to `low`. `E2E_SHARD=i/n` runs only one shard. `E2E_SHARD=1/3 node scripts/e2e.mjs --list` previews the split without a browser.
