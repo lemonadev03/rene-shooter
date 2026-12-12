@@ -3,11 +3,18 @@
 // classifiers at the bottom map those parameter patterns (one per gameplay
 // event, see the table there) to the recorded sounds below. Until a clip has
 // loaded, the original synth sound plays instead, through the same buses.
-import { player, enemies } from "./state.js";
+import { createScore, renderCue } from "./score.js";
+import { state, player, enemies } from "./state.js";
 import { on } from "./events.js";
 
 let AC = null;
 let master = null;
+let muted = false;
+export function setMuted(value) {
+  muted = value;
+  if (master)
+    master.gain.setTargetAtTime(muted ? 0 : 0.9, AC.currentTime, 0.012);
+}
 let sfxBus = null;
 let ambBus = null;
 
@@ -115,10 +122,112 @@ const SOUNDS = {
 const GLOBAL_CAP = 24;
 const buffers = new Map(); // file base name -> AudioBuffer
 const voices = new Map(); // sound name -> active count
-let totalVoices = 0;
+// Hold the JS source through its ended callback even during a GC.
+const activeVoices = new Set();
 let loadStarted = false;
 let ambienceOn = false;
 let lastDuck = 0;
+
+// Leave room for a boss warning or power cue in a crowd. These counters
+// include the synth fallback so saturated recordings cannot spawn unlimited
+// replacement oscillators. The ambient, ray and score loops have fixed sizes.
+const EFFECT_CAP = GLOBAL_CAP - 4;
+function countVoice(src, name) {
+  voices.set(name, (voices.get(name) || 0) + 1);
+  activeVoices.add(src);
+  src.onended = () => {
+    voices.set(name, voices.get(name) - 1);
+    activeVoices.delete(src);
+  };
+}
+
+let score;
+let musicEnabled = true;
+let lastPattern = -1,
+  lastPhase = 0;
+const calls = ["breaker", "jets", "geyser", "smash"];
+const foreground = new Set([
+  ...calls,
+  "phase",
+  "sunrise",
+  "sunfall",
+  "nova",
+  "stasis",
+  "surge",
+]);
+const cues = new Map();
+
+export function setMusicEnabled(value) {
+  musicEnabled = value;
+  if (!value) score?.stop();
+}
+export function playCue(name, gateIndex = 0) {
+  if (!AC || AC.state !== "running" || muted || activeVoices.size >= GLOBAL_CAP)
+    return false;
+  let cue = cues.get(name);
+  if (!cue) {
+    const buffer = renderCue(AC, name);
+    if (!buffer) return false;
+    cue = { buffer, count: 0, last: -Infinity };
+    cues.set(name, cue);
+  }
+  const now = AC.currentTime;
+  if (now - cue.last < 0.084) return false;
+  const src = AC.createBufferSource();
+  src.buffer = cue.buffer;
+  if (name === "gate") src.playbackRate.value = 2 ** ((gateIndex % 6) / 12);
+  if (name === "kill")
+    src.playbackRate.value = 2 ** (Math.min(7, state.combo - 1) / 12);
+  if (name === "double" && player.jumps === 3) src.playbackRate.value = 1.26;
+  src.connect(sfxBus);
+  if (foreground.has(name)) score?.duck();
+  countVoice(src, name);
+  src.start();
+  cue.count++;
+  cue.last = now;
+  return true;
+}
+
+export function updateAudio(dt) {
+  if (!AC) return;
+  const ending = state.mode === "end" || state.mode === "title";
+  if (ending || state.mode === "upgrade") {
+    lastPattern = -1;
+    lastPhase = 0;
+  }
+  if (!dt || ending || state.mode === "pause" || document.hidden) {
+    score?.stop(ending);
+    return;
+  }
+  if (AC.state !== "running") return;
+  let boss;
+  for (const e of enemies)
+    if (e.boss && !e.dead) {
+      boss = e;
+      break;
+    }
+  const phase = boss?.phaseIndex || 0;
+  const pattern = boss?.state === "windup" ? boss.pattern : -1;
+  if (phase > lastPhase) playCue("phase");
+  if (pattern >= 0 && pattern !== lastPattern) playCue(calls[pattern]);
+  lastPattern = pattern;
+  lastPhase = phase;
+  if (!musicEnabled) return;
+  const pressure =
+    state.mode === "upgrade"
+      ? 0
+      : state.game === "rush"
+        ? player.onGround
+          ? 2
+          : 3
+        : phase
+          ? phase + 1
+          : enemies.length >= 5
+            ? 2
+            : 1;
+  score ??= createScore(AC, master);
+  score.play(state.arena, pressure);
+}
 
 function createContext() {
   if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -128,7 +237,7 @@ function ensureGraph() {
   const a = createContext();
   if (!master) {
     master = a.createGain();
-    master.gain.value = 0.9;
+    master.gain.value = muted ? 0 : 0.9;
     const limiter = a.createDynamicsCompressor();
     limiter.threshold.value = -12;
     limiter.ratio.value = 12;
@@ -185,12 +294,18 @@ function initAudio() {
       };
       loadWhenPlayEnabled(240);
       document.addEventListener("visibilitychange", () => {
+        if (document.hidden) score?.stop();
         if (!ambBus || !ambienceOn) return;
         ambBus.gain.linearRampToValueAtTime(
           document.hidden ? 0 : AMB_LEVEL,
           AC.currentTime + 0.4,
         );
       });
+      on("jump", ({ double }) => playCue(double ? "double" : "jump"));
+      on("shot", ({ weapon }) => {
+        if (weapon === 2) playCue("burst");
+      });
+      on("kill", () => playCue("kill"));
       on("land", ({ speed }) => {
         if (speed > 2)
           playSound("land", { vol: Math.min(1, 0.35 + speed / 14) });
@@ -291,11 +406,13 @@ function playSound(name, opts = {}) {
   try {
     const def = SOUNDS[name];
     if (!def || !AC || AC.state !== "running") return false;
-    const ready = def.files.filter((f) => buffers.has(f));
-    if (!ready.length) return false;
-    if ((voices.get(name) || 0) >= def.cap || totalVoices >= GLOBAL_CAP)
+    if ((voices.get(name) || 0) >= def.cap || activeVoices.size >= EFFECT_CAP)
       return false;
-    const buffer = buffers.get(ready[Math.floor(Math.random() * ready.length)]);
+    const index = Math.floor(Math.random() * def.files.length);
+    let buffer;
+    for (let i = 0; i < def.files.length && !buffer; i++)
+      buffer = buffers.get(def.files[(index + i) % def.files.length]);
+    if (!buffer) return false;
     const src = AC.createBufferSource();
     src.buffer = buffer;
     const [lo, hi] = def.pitch || [1, 1];
@@ -320,12 +437,7 @@ function playSound(name, opts = {}) {
     }
     head.connect(g);
     g.connect(def.bus === "amb" ? ambBus : sfxBus);
-    voices.set(name, (voices.get(name) || 0) + 1);
-    totalVoices++;
-    src.onended = () => {
-      voices.set(name, Math.max(0, (voices.get(name) || 1) - 1));
-      totalVoices = Math.max(0, totalVoices - 1);
-    };
+    countVoice(src, name);
     if (def.slice && buffer.duration > def.slice + 0.05)
       src.start(
         0,
@@ -346,11 +458,12 @@ function stepSound(wet) {
 
 // ---- original synth, now through the sfx bus (fallback + musical UI) ----
 function synthBeep(f, d, type = "square", vol = 0.06, slide = 0) {
+  if (activeVoices.size >= EFFECT_CAP) return;
   try {
     const a = ac(),
       o = a.createOscillator(),
       g = a.createGain();
-    o.type = type;
+    o.type = type === "square" ? "triangle" : type;
     o.frequency.value = f;
     if (slide)
       o.frequency.exponentialRampToValueAtTime(
@@ -361,19 +474,24 @@ function synthBeep(f, d, type = "square", vol = 0.06, slide = 0) {
     g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d);
     o.connect(g);
     g.connect(sfxBus);
+    countVoice(o, "synth");
     o.start();
     o.stop(a.currentTime + d);
   } catch (e) {}
 }
+let noiseBuffer;
 function synthNoise(d = 0.18, vol = 0.12, fc = 2500) {
+  if (activeVoices.size >= EFFECT_CAP) return;
   try {
-    const a = ac(),
-      len = a.sampleRate * d,
-      buf = a.createBuffer(1, len, a.sampleRate),
-      ch = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+    const a = ac();
+    // Every fallback noise hit uses a different slice of one second of noise.
+    if (!noiseBuffer) {
+      noiseBuffer = a.createBuffer(1, a.sampleRate, a.sampleRate);
+      const ch = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    }
     const s = a.createBufferSource();
-    s.buffer = buf;
+    s.buffer = noiseBuffer;
     const f = a.createBiquadFilter();
     f.type = "highpass";
     f.frequency.value = fc;
@@ -383,7 +501,8 @@ function synthNoise(d = 0.18, vol = 0.12, fc = 2500) {
     s.connect(f);
     f.connect(g);
     g.connect(sfxBus);
-    s.start();
+    countVoice(s, "synth");
+    s.start(0, Math.random() * (1 - d), d);
   } catch (e) {}
 }
 
@@ -397,9 +516,12 @@ function beep(f, d, type = "square", vol = 0.06, slide = 0) {
   ac();
   const s = scale(vol);
   let played = false;
-  if (f >= 1500)
-    played = playSound("click", { vol: s }); // hitmarker tick
-  else if (type === "triangle")
+  if (f >= 1500) {
+    // A single tick for a whole spread, with room between sustained hits.
+    if (playCue("hit")) playSound("click", { vol: s * 0.6 });
+    return;
+  }
+  if (type === "triangle")
     // kill confirm: wet burst + gurgle
     played =
       playSound("hitWet", { vol: s, pitch: 1.1 }) &&
@@ -440,6 +562,7 @@ function beep(f, d, type = "square", vol = 0.06, slide = 0) {
     played = playSound("steam", { vol: s * 0.8, pitch: 0.55 }); // Surfer dash
   if (!played) synthBeep(f, d, type, vol, slide);
 }
+let lastHit = -Infinity;
 function noiseHit(d = 0.18, vol = 0.12, fc = 2500) {
   ac();
   const s = scale(vol);
@@ -450,9 +573,11 @@ function noiseHit(d = 0.18, vol = 0.12, fc = 2500) {
     played = playSound("sizzle", { vol: s * 0.8 }) || played;
   } else if (d <= 0.05 && fc >= 1400)
     played = playSound("hitWet", { vol: s, pitch: 1.15 }); // kill burst
-  else if (fc >= 2500)
-    played = playSound("hitWet", { vol: s }); // monster takes damage
-  else if (fc <= 400) {
+  else if (fc >= 2500) {
+    if (AC.currentTime - lastHit < 0.081) return;
+    lastHit = AC.currentTime;
+    played = playSound("hitWet", { vol: s * 0.66 }); // monster takes damage
+  } else if (fc <= 400) {
     // Brute slam: recorded body fall pitched down + synthesized sub thump
     played = playSound("slam", { vol: s });
     synthBeep(72, 0.35, "sine", 0.16 * Math.min(1.5, s), -38);
@@ -509,6 +634,7 @@ function setHeatRayLoop(on) {
       return false;
     }
     rayLoop = { gain, sources };
+    playCue("ray");
     duckAmbience();
     return true;
   } else if (rayLoop) {
@@ -534,8 +660,12 @@ function audioDebug() {
       Object.entries(SOUNDS).map(([k, v]) => [k, v.cap]),
     ),
     voices: Object.fromEntries(voices),
-    totalVoices,
+    totalVoices: activeVoices.size,
     ambienceOn,
+    music: { enabled: musicEnabled, active: false, ...score?.debug() },
+    cueCounts: Object.fromEntries(
+      Array.from(cues, ([name, cue]) => [name, cue.count]),
+    ),
     heatRayLoop: !!rayLoop,
     master,
     context: AC,

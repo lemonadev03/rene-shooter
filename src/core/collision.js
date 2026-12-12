@@ -3,9 +3,10 @@ import * as THREE from "three";
 import { clamp } from "./utils.js";
 import { colliders } from "./state.js";
 // ===== collision primitives =====
-// colliders (all in world XZ; y0/y1 = vertical extent, used by bullets):
+// colliders (all in world XZ; y0/y1 = vertical extent):
 //   circle {t:0,x,z,r} · capsule/segment {t:1,x,z,x2,z2,r} · oriented box {t:2,x,z,hx,hz,cs,sn}
 // bo:true = bullets/water jets only (upper trunk etc.), never blocks walkers
+// platform:true = a solid box with a walkable top and a ceiling underneath
 /**
  * @typedef {object} SegmentCollider circle (t 0, x2/z2 = x/z) or capsule (t 1)
  * @property {0 | 1} t
@@ -27,6 +28,7 @@ import { colliders } from "./state.js";
  * @property {number} hz
  * @property {number} cs
  * @property {number} sn
+ * @property {boolean} [platform]
  * @property {number} r
  * @property {number} y0
  * @property {number} y1
@@ -39,8 +41,8 @@ const addCircle = (x, z, r, y1 = 2, y0 = 0) =>
 /** @param {number} x @param {number} z @param {number} x2 @param {number} z2 @param {number} r @param {number} [y1] @param {number} [y0] @param {boolean} [bo] */
 const addSeg = (x, z, x2, z2, r, y1 = 2, y0 = 0, bo = false) =>
   colliders.push({ t: 1, x, z, x2, z2, r, y0, y1, bo });
-/** @param {number} x @param {number} z @param {number} hx @param {number} hz @param {number} rot @param {number} [y1] @param {number} [y0] */
-const addBox = (x, z, hx, hz, rot, y1 = 2, y0 = 0) =>
+/** @param {number} x @param {number} z @param {number} hx @param {number} hz @param {number} rot @param {number} [y1] @param {number} [y0] @param {boolean} [platform] */
+const addBox = (x, z, hx, hz, rot, y1 = 2, y0 = 0, platform = false) =>
   colliders.push({
     t: 2,
     x,
@@ -49,6 +51,7 @@ const addBox = (x, z, hx, hz, rot, y1 = 2, y0 = 0) =>
     hz,
     cs: Math.cos(rot),
     sn: Math.sin(rot),
+    platform,
     r: 0,
     y0,
     y1,
@@ -111,8 +114,9 @@ function _push(c, px, pz, rad) {
  * @param {{ x: number, z: number }} pos
  * @param {number} rad
  * @param {{ x: number, z: number }} [nrm]
+ * @param {{ feet: number, height: number, floor: number, ceiling: number }} [body] Supply the capsule before vertical motion. Receives the nearest surfaces at the resolved XZ.
  */
-function resolveCollision(pos, rad, nrm) {
+function resolveCollision(pos, rad, nrm, body) {
   let hit = false;
   if (nrm) {
     nrm.x = 0;
@@ -120,8 +124,24 @@ function resolveCollision(pos, rad, nrm) {
   }
   for (let it = 0; it < 3; it++) {
     let any = false;
+    if (body) {
+      body.floor = 0;
+      body.ceiling = Infinity;
+    }
     for (const c of colliders) {
       if (c.bo) continue;
+      if (body) {
+        if (body.feet >= c.y1) {
+          if (c.platform && c.y1 > body.floor && _push(c, pos.x, pos.z, rad))
+            body.floor = c.y1;
+          continue;
+        }
+        if (c.platform && body.feet + body.height <= c.y0) {
+          if (c.y0 < body.ceiling && _push(c, pos.x, pos.z, rad))
+            body.ceiling = c.y0;
+          continue;
+        }
+      } else if (c.platform && c.y0 > 0) continue; // Ground walkers pass beneath the pier.
       if (_push(c, pos.x, pos.z, rad)) {
         if (nrm) {
           nrm.x += _cx - pos.x;

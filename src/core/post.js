@@ -139,7 +139,8 @@ export function createPost(renderer) {
     fxaa.uniforms.resolution.value.set(1 / w, 1 / h);
   }
   function render(dt) {
-    viewmodel.enabled = state.mode === "play" || quality.warmingUp;
+    viewmodel.enabled =
+      (state.mode === "play" && state.game !== "rush") || quality.warmingUp;
     viewmodel.hidden = state.mode !== "play";
     // The weapon lives in camera space; rotate its IBL back into that same space.
     environmentRotation.copy(camera.quaternion).invert();

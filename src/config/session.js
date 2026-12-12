@@ -14,7 +14,7 @@ export const START_WEAPON = WEAPON_HEAT_RAY;
 /** Camera vertical field of view at rest (degrees). */
 export const DEFAULT_FOV = 72;
 /** Starting camera pitch (radians, negative looks down). */
-export const START_PITCH = -0.16;
+export const START_PITCH = -0.042;
 
 /** Player Z on the title screen (m). */
 export const TITLE_PLAYER_Z = -10;

@@ -1,4 +1,4 @@
-import { $, clamp, rand, V3 } from "../core/utils.js";
+import { $, clamp, rand } from "../core/utils.js";
 import * as THREE from "three";
 import {
   state as S,
@@ -33,11 +33,14 @@ import {
   GROUND_STOP_SPEED,
   GROUND_STOP_TIME,
   AIR_CONTROL_RATE,
-  AIR_CONTROL_MIN_SPEED,
-  AIR_CONTROL_GAIN,
+  AIR_DRAG,
+  DASH_COOLDOWN,
+  DASH_DURATION,
+  DASH_DISTANCE,
   SLIDE_MIN_SPEED,
   SLIDE_DURATION,
   SLIDE_DECAY_RATE,
+  SLIDE_JUMP_BOOST,
   JUMP_VELOCITY,
   DOUBLE_JUMP_VELOCITY,
   GRAVITY,
@@ -49,6 +52,9 @@ import {
   CHARGE_RATE_SUN_POOL,
   CHARGE_RATE_SUN_POOL_BOOST,
   CHARGE_RATE_BEACH,
+  CHARGE_RATE_REST,
+  CHARGE_REST_DELAY,
+  SOLAR_MULT,
   CHARGE_RATE_OCEAN,
   LOW_CHARGE_HINT,
   HP_REGEN_DELAY,
@@ -56,54 +62,87 @@ import {
 } from "../config/player.js";
 import { resolveCollision } from "../core/collision.js";
 import { updateBalls } from "../world/beach.js";
-import { PIER } from "../world/pier.js";
 import { inSea } from "../world/ocean.js";
 import { spawnP } from "../vfx/particles.js";
 import { beep, stepSound } from "../core/audio.js";
 import { EL, feed } from "../ui/hud.js";
 import { emit } from "../core/events.js";
 const _v3 = new THREE.Vector3();
-const _fwd = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _wish = new THREE.Vector3();
-const _up = new THREE.Vector3(0, 1, 0);
+const wish = new THREE.Vector3();
+const dashVelocity = new THREE.Vector3();
+const body = { feet: 0, height: PLAYER_HEIGHT, floor: 0, ceiling: Infinity };
 let coyoteTime = 0;
 let jumpBuffer = 0;
 let slideHeld = false;
 let strideLeft = 0;
+let restTime = 0;
 export function resetController() {
   coyoteTime = 0;
   jumpBuffer = 0;
   slideHeld = false;
   strideLeft = 0;
+  restTime = 0;
+  body.floor = 0;
+  player.dashTime = 0;
+  player.dashCd = 0;
 }
+
+// Convert keyboard or stick input to a world-space vector. The stick's
+// magnitude matters for walking, but dashes always travel the full distance.
+function readMovement() {
+  let ix = input.joyVec.x,
+    iz = -input.joyVec.y;
+  if (input.keys.KeyW || input.keys.ArrowUp) iz += 1;
+  if (input.keys.KeyS || input.keys.ArrowDown) iz -= 1;
+  if (input.keys.KeyA || input.keys.ArrowLeft) ix -= 1;
+  if (input.keys.KeyD || input.keys.ArrowRight) ix += 1;
+  const sn = Math.sin(look.yaw),
+    cs = Math.cos(look.yaw);
+  wish.set(sn * iz - cs * ix, 0, cs * iz + sn * ix).clampLength(0, 1);
+  return iz;
+}
+
+function footBurst(n, color, speed) {
+  _v3.copy(player.pos);
+  _v3.y += 0.15;
+  spawnP(_v3, n, color, speed, 0.4, -3, 1.2);
+}
+
+export function tryDash() {
+  if (S.mode !== "play" || player.dashCd > 0) return;
+  readMovement();
+  if (wish.lengthSq() < 0.01)
+    wish.set(Math.sin(look.yaw), 0, Math.cos(look.yaw));
+  dashVelocity.copy(wish).setLength(DASH_DISTANCE / DASH_DURATION);
+  player.dashTime = DASH_DURATION;
+  player.dashCd = S.perks?.turbine ? DASH_COOLDOWN / 2 : DASH_COOLDOWN;
+  player.sliding = 0;
+  footBurst(14, 0x7deaff, 3);
+}
+
 function consumeJump() {
   if (jumpBuffer <= 0) return;
-  if (player.onGround || coyoteTime > 0) {
+  const airJump = !player.onGround && coyoteTime <= 0;
+  if (airJump && player.jumps >= (S.perks?.spring ? 3 : 2)) return;
+  if (!airJump) {
+    if (player.sliding > 0) {
+      player.vel.setLength(player.vel.length() + SLIDE_JUMP_BOOST);
+      footBurst(12, 0xffdb9c, 2.5);
+    }
     player.vy = JUMP_VELOCITY;
-    player.onGround = false;
     player.jumps = 1;
-    player.sliding = 0;
-    coyoteTime = 0;
-    jumpBuffer = 0;
-    emit("jump", { double: false });
     beep(300, 0.1, "sine", 0.05, 200);
-  } else if (player.jumps < 2) {
+  } else {
     player.vy = DOUBLE_JUMP_VELOCITY;
-    player.jumps = 2;
-    jumpBuffer = 0;
-    emit("jump", { double: true });
-    spawnP(
-      player.pos.clone().add(V3(0, 0.2, 0)),
-      10,
-      0xffffff,
-      1.5,
-      0.4,
-      -1,
-      1,
-    );
+    player.jumps++;
+    footBurst(12, player.jumps === 3 ? 0xffd23a : 0x94f7ff, 2.5);
     beep(420, 0.1, "sine", 0.05, 200);
   }
+  player.onGround = false;
+  player.sliding = 0;
+  coyoteTime = 0;
+  jumpBuffer = 0;
+  emit("jump", { double: airJump });
 }
 function tryJump() {
   if (S.mode !== "play") return;
@@ -111,7 +150,7 @@ function tryJump() {
   consumeJump();
 }
 function hurtPlayer(dmg) {
-  if (player.hurtCd > 0 || S.mode !== "play") return;
+  if (player.hurtCd > 0 || player.dashTime > 0 || S.mode !== "play") return;
   player.hurtCd = HURT_COOLDOWN;
   S.hp -= dmg;
   S.shake = HURT_SHAKE;
@@ -130,37 +169,65 @@ function hurtPlayer(dmg) {
   }
 }
 
-export function updatePlayer(dt) {
-  coyoteTime = player.onGround ? COYOTE_TIME : Math.max(0, coyoteTime - dt);
-  consumeJump();
-  let ix = 0,
-    iz = 0;
-  if (input.keys.KeyW || input.keys.ArrowUp) iz += 1;
-  if (input.keys.KeyS || input.keys.ArrowDown) iz -= 1;
-  if (input.keys.KeyA || input.keys.ArrowLeft) ix -= 1;
-  if (input.keys.KeyD || input.keys.ArrowRight) ix += 1;
-  ix += input.joyVec.x;
-  iz -= input.joyVec.y;
-  const len = Math.hypot(ix, iz);
-  if (len > 1) {
-    ix /= len;
-    iz /= len;
+// Limit the horizontal step to one radius so a dash can't skip a thin
+// collider. Use the exact constant-gravity arc even when frame times vary.
+function movePlayer(dt, dx, dz) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / PLAYER_R));
+  const h = dt / steps;
+  const pos = player.pos;
+  for (let i = 0; i < steps; i++) {
+    pos.x = clamp(pos.x + dx / steps, BOUNDS_MIN_X, BOUNDS_MAX_X);
+    pos.z = clamp(pos.z + dz / steps, BOUNDS_MIN_Z, BOUNDS_MAX_Z);
+    body.feet = pos.y;
+    resolveCollision(pos, PLAYER_R, undefined, body);
+    pos.y += (player.vy - 0.5 * GRAVITY * h) * h;
+    player.vy -= GRAVITY * h;
+    if (pos.y + PLAYER_HEIGHT > body.ceiling) {
+      pos.y = body.ceiling - PLAYER_HEIGHT;
+      player.vy = Math.min(0, player.vy);
+    }
+    if (pos.y <= body.floor) {
+      pos.y = body.floor;
+      if (!player.onGround) {
+        emit("land", { speed: -player.vy });
+        if (player.vy < HARD_LANDING_VY) footBurst(8, 0xf0d488, 1.6);
+      }
+      player.vy = 0;
+      player.onGround = true;
+      player.jumps = 0;
+      consumeJump();
+    } else if (player.onGround) {
+      // Walking off a ledge spends the ground jump only after grace expires.
+      player.onGround = false;
+      player.sliding = 0;
+      player.jumps = 1;
+      coyoteTime = COYOTE_TIME;
+    }
+    coyoteTime = Math.max(0, coyoteTime - h);
+    jumpBuffer = Math.max(0, jumpBuffer - h);
   }
-  const sprint = (input.keys.ShiftLeft || input.keys.ShiftRight) && iz > 0.1;
+}
+
+export function updatePlayer(dt) {
+  const iz = readMovement();
+  const sprint =
+    (input.keys.ShiftLeft || input.keys.ShiftRight || -input.joyVec.y > 0.88) &&
+    iz > 0.1;
   const crouch =
     input.keys.ControlLeft || input.keys.ControlRight || input.keys.KeyC;
-  player.aiming = input.rmb || input.touchAim;
+  player.aiming = S.game !== "rush" && (input.rmb || input.touchAim);
   // slide: crouch while sprinting & grounded
   if (
     crouch &&
     !slideHeld &&
+    player.dashTime <= 0 &&
     sprint &&
     player.onGround &&
     player.sliding <= 0 &&
     player.speedNow > SLIDE_MIN_SPEED
   ) {
     player.sliding = SLIDE_DURATION;
-    spawnP(player.pos.clone().add(V3(0, 0.15, 0)), 12, 0xf0d488, 2, 0.5, -3, 1);
+    footBurst(12, 0xf0d488, 2);
     beep(200, 0.15, "sine", 0.04, -80);
   }
   slideHeld = !!crouch;
@@ -168,18 +235,11 @@ export function updatePlayer(dt) {
   const maxSpeed =
     (player.aiming
       ? AIM_SPEED
-      : crouch && player.sliding <= 0
+      : crouch && player.onGround && player.sliding <= 0
         ? CROUCH_SPEED
         : sprint
           ? SPRINT_SPEED
           : WALK_SPEED) * (S.pu.speed > 0 ? SPEED_POWERUP_MULT : 1);
-  const fwd = _fwd.set(Math.sin(look.yaw), 0, Math.cos(look.yaw));
-  const rightV = _right.crossVectors(fwd, _up).normalize();
-  const wish = _wish
-    .set(0, 0, 0)
-    .addScaledVector(fwd, iz)
-    .addScaledVector(rightV, ix);
-  if (wish.lengthSq() > 0) wish.normalize();
   if (player.sliding > 0 && player.onGround) {
     // Retain entry direction and momentum, even when the view turns or W lifts.
     player.vel.multiplyScalar(Math.exp(-SLIDE_DECAY_RATE * dt));
@@ -195,52 +255,27 @@ export function updatePlayer(dt) {
     player.vel.x += dx * blend;
     player.vel.z += dz * blend;
   } else {
-    // Preserve the existing air control.
-    const blend = Math.min(
-      1,
-      ((AIR_CONTROL_RATE * dt) / Math.max(AIR_CONTROL_MIN_SPEED, maxSpeed)) *
-        AIR_CONTROL_GAIN,
-    );
-    player.vel.x += (wish.x * maxSpeed - player.vel.x) * blend;
-    player.vel.z += (wish.z * maxSpeed - player.vel.z) * blend;
-  }
-  // gravity / jump
-  player.vy -= GRAVITY * dt;
-  player.pos.y += player.vy * dt;
-  if (
-    player.vy > 0 &&
-    Math.abs(player.pos.x - PIER.x) < PIER.w / 2 &&
-    Math.abs(player.pos.z - PIER.z) < PIER.len / 2 &&
-    player.pos.y + PLAYER_HEIGHT > PIER.bottom
-  ) {
-    player.pos.y = PIER.bottom - PLAYER_HEIGHT;
-    player.vy = 0;
-  } // head bump under the pier deck
-  if (player.pos.y <= 0) {
-    if (!player.onGround) emit("land", { speed: -player.vy });
-    if (!player.onGround && player.vy < HARD_LANDING_VY)
-      spawnP(
-        player.pos.clone().add(V3(0, 0.1, 0)),
-        8,
-        0xf0d488,
-        1.6,
-        0.4,
-        -3,
-        1,
+    // Steering changes direction without discarding speed earned on takeoff.
+    // Releasing movement brakes more gently so short hops keep some momentum.
+    const amount = wish.length();
+    if (amount > 0) {
+      wish.divideScalar(amount);
+      const speed = Math.max(amount * maxSpeed, player.vel.dot(wish));
+      player.vel.lerp(
+        wish.multiplyScalar(speed),
+        1 - Math.exp(-AIR_CONTROL_RATE * dt),
       );
-    player.pos.y = 0;
-    player.vy = 0;
-    player.onGround = true;
-    player.jumps = 0;
-    consumeJump();
+    } else player.vel.multiplyScalar(Math.exp(-AIR_DRAG * dt));
   }
-  jumpBuffer = Math.max(0, jumpBuffer - dt);
-  player.pos.x += player.vel.x * dt;
-  player.pos.z += player.vel.z * dt;
-  player.pos.x = clamp(player.pos.x, BOUNDS_MIN_X, BOUNDS_MAX_X);
-  player.pos.z = clamp(player.pos.z, BOUNDS_MIN_Z, BOUNDS_MAX_Z);
-  // colliders push-out
-  resolveCollision(player.pos, PLAYER_R);
+
+  const dashDt = Math.min(dt, player.dashTime);
+  player.dashTime -= dashDt;
+  player.dashCd = Math.max(0, player.dashCd - dt);
+  movePlayer(
+    dt,
+    dashVelocity.x * dashDt + player.vel.x * (dt - dashDt),
+    dashVelocity.z * dashDt + player.vel.z * (dt - dashDt),
+  );
   updateBalls(dt);
   player.speedNow = Math.hypot(player.vel.x, player.vel.z);
   // Footsteps: one per stride while grounded and moving, wet in the sea.
@@ -248,7 +283,7 @@ export function updatePlayer(dt) {
     strideLeft -= player.speedNow * dt;
     if (strideLeft <= 0) {
       strideLeft = 2.1;
-      stepSound(inSea(player.pos.x, player.pos.z));
+      stepSound(player.pos.y === 0 && inSea(player.pos.x, player.pos.z));
     }
   } else strideLeft = 0;
 
@@ -257,15 +292,25 @@ export function updatePlayer(dt) {
 }
 export function updateSurvival(dt) {
   // solar charge (S.water = charge %): sun pools charge fast, plain beach sun trickles, saltwater shorts the gun out
-  const inOcean = inSea(player.pos.x, player.pos.z);
-  const spot = sunPoolSpots.find(
-    (s) => Math.hypot(player.pos.x - s.x, player.pos.z - s.z) < s.r,
-  );
+  // Keep the rip current while hopping over open water, but not atop a deck.
+  const inOcean = body.floor === 0 && inSea(player.pos.x, player.pos.z);
+  let spot;
+  for (const s of sunPoolSpots) {
+    const dx = player.pos.x - s.x,
+      dz = player.pos.z - s.z;
+    if (dx * dx + dz * dz < s.r * s.r) {
+      spot = s;
+      break;
+    }
+  }
+  restTime = input.mouseDown || input.touchFire ? 0 : restTime + dt;
+  const passive =
+    CHARGE_RATE_BEACH + (restTime >= CHARGE_REST_DELAY ? CHARGE_RATE_REST : 0);
   const chargeRate = spot
     ? CHARGE_RATE_SUN_POOL + (input.keys.KeyR ? CHARGE_RATE_SUN_POOL_BOOST : 0)
     : inOcean
       ? CHARGE_RATE_OCEAN
-      : CHARGE_RATE_BEACH;
+      : passive * (S.perks?.solar ? SOLAR_MULT : 1);
   const beforeCharge = S.water;
   S.water = clamp(S.water + chargeRate * dt, 0, MAX_CHARGE);
   if (spot && beforeCharge < MAX_CHARGE && Math.random() < 0.4) {

@@ -1,43 +1,65 @@
-# RENE SHOOTER — Beach Dry-Out Showdown
+# Rene Shooter
 
-![RENE SHOOTER key art — Rene in a #2 jersey evaporating water monsters with a solar heat blaster on a tropical beach](assets/og-art2.jpg)
+![Rene and the water monsters at Sunbreak Bay](assets/og-art2.jpg)
 
-**▶ Play it live: https://lemonadev03.github.io/rene-shooter/**
+[Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
-A first-person beach shooter built with Three.js. You play Rene: a 3D model based on the Ateneo #2 photo (white "ATENEO" #2 jersey with "RENE" on the back, blue shorts, grey knee brace on the left leg, white shoes), armed with the Solar Soaker (Sun-Dry 3000) heat blaster, fighting waves of water monsters on a beach. Firing drains solar charge; drifting sun pools (patches of concentrated sunlight) recharge it fast, plain beach sunshine trickle-charges it, and saltwater shorts it out.
+Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. The game saves scores, times and ghosts locally when browser storage is available.
 
-Powerups drop around the beach (⚡ Rapid Ray, ☀️ Mega Heat, 👟 Speed Soda, ❤️ +40 HP, 🧂 Salt Storm). Charge the gun in the drifting ☀️ sun pools — A short swim in the ocean heals 6 HP a second but drains charge, and after 4 seconds the rip current drains HP harder the longer you stay in.
+## Sky Rush
 
-Eight monster types, each with its own trick: zigzag **Droplets**; **Tide Brutes** that ground-slam (jump to dodge); water-jet **Jetters** (burst-fire on later waves); **Surfers** that telegraph then lunge; **Gushers** that swell up and burst up close; **Puddlers** that pop into two droplets; **Coral Wardens** hiding behind breakable shell shields; and **Rain Shamans** that heal their pack. Water monsters regenerate and speed up in the ocean, but dry out (damage + slow) inside sun pools — lure them onto dry sand and into the light — kill them first. Waves ramp in count, HP, and speed across all five waves.
+Race through the hoops on Breakwater, Crane Dive or Prism Circuit. The clock starts when you move. Sprint forward to follow turns, jump onto high platforms and dash on straights. Each hoop restores your dash. Orange pads launch you toward aerial gates. Miss one and a recovery pad appears below it.
 
-## Run
+Finish to earn a medal. On your next run, the pink trail replays your fastest route. Each gate shows how far ahead or behind you are. The ghost recorder holds up to three minutes. Longer runs still save times and splits.
 
-```bash
-python3 -m http.server 8765 --bind 127.0.0.1 --directory .
-```
+## Boss duel
 
-Open http://127.0.0.1:8765/index.html
+Fight The Undertow alone with Sunfall charged. Jump over incoming rings, move sideways past the jets and dash clear of the red marks before a smash or geyser. A golden eye signals extra blaster damage and a charge refill. The timer stops on defeat of the boss.
 
-With Node 22.13+ installed, `npm run serve` serves the same address without Python. Developer checks (`npm run lint`, `check`, `smoke`, `perf`) are described in `AGENTS.md`.
+## Campaign
+
+- **Sunbreak Bay** — Jump onto the beach stands and bait a Brute into a slam. Keep away from swelling Gushers. After wave two, choose a third jump, faster dashes or faster recharging.
+- **Driftwood Docks** — Use the shipping containers to break sightlines, watch for Jetters and take down the Rain Shaman before it heals the pack. After wave four, choose extra damage, healing on kills or cheaper shots.
+- **Neon Atoll** — Fight The Undertow. Jump over the spreading rings, strafe past the jets and dash out of the geyser. Watch for a second ring in the final phase.
+
+Win to unlock **Endless** for that run. Keep your score and both upgrades as the arenas cycle with faster spawns. Play again starts a fresh campaign.
 
 ## Controls
 
-- WASD move, mouse look (pointer lock; drag also works)
-- LMB blast (1 = heat ray, 2 = sponge burst), RMB aim (shoulder zoom)
-- Shift sprint, Space double-jump, Ctrl/C slide
-- R charge-boost inside a sun pool (standing in one charges automatically; the meter is solar charge)
-- 1 / 2 switch Stream / Burst
-- Touch: virtual joystick + FIRE/AIM/JUMP buttons
+| Action | Desktop |
+| --- | --- |
+| Move and sprint | WASD or arrows, Shift |
+| Look | Mouse, drag when unlocked, J and L to turn |
+| Fire and aim | Left and right mouse buttons |
+| Heat Ray and Sponge Burst | 1 and 2 |
+| Jump | Space, again in the air for a double jump |
+| Slide | C or Ctrl while sprinting |
+| Dash through danger | E |
+| Boost charging in a sun pool | Hold R |
+| Nova | Q sends a shockwave up to 15 metres |
+| Stasis | F freezes enemies and their jets for four seconds |
+| Surge | X chains lightning through up to six visible enemies |
+| Sunfall | V calls down a solar strike. Kills in midair charge it faster |
+| Shatter | Dash through enemies frozen by Stasis |
+| Pause or resume | P |
 
-Survive 5 waves of water monsters, from droplets and surfers to coral wardens and rain shamans.
+On touchscreens, steer with the left stick and drag on the right to look. Drag the fire button to aim while shooting. Tap the weapon slots and power icons directly. Sound and music have separate controls on the menu and pause screen.
 
-Files: `index.html`, `style.css`, `src/` native ES modules (Three.js 0.187.0 via jsDelivr import map).
+Follow the gold radar circles to moving sun pools. Kills restore solar charge. Release the trigger to recharge faster on land. A short swim heals you, but drains charge and risks a rip current. Red dots mark enemies and mint squares mark pickups.
+
+## Run locally
+
+Use Node 22.13+ or 24+ and run `npm run serve`. Open [the local game](http://127.0.0.1:8765/index.html). The browser loads native ES modules and Three.js 0.187.0 from jsDelivr. There is no production build.
+
+See [AGENTS.md](AGENTS.md) for developer setup, tests and renderer constraints. Append `?debug=1` to see frame timing, or use `?q=low`, `medium`, `high` or `ultra` to override automatic quality selection.
 
 ## Hidden-tab check
 
 Hide a real browser tab mid-wave for about 12 seconds. On return, confirm pending spawns have not fired. The next-wave countdown must also keep its remaining time. This check is manual. Automating it requires a patched Playwright with focus emulation off.
 
 ## Browser checks
+
+The 28 cases include campaign upgrades, movement limits, power combinations, boss phases, Endless, Sky Rush records and replay, Boss duel and touch casting.
 
 - [The regression suite](scripts/e2e.mjs) has seven independent blocks. Use `desktop-loading`, `desktop-effects-creatures-slam`, `desktop-weapons`, `desktop-restarts` and `desktop-audio` for desktop cases, `mobile` for touch emulation and `startup` for fresh pages. It continues after a failed case, reports a pass/fail table and fails on unexpected request, page or console errors.
 - Full runs write `test-results/e2e.json`. Shards write `test-results/e2e-shard-<i>.json`. The timing weights include startup and use the median per block. The Nov 17, 2026 baseline recorded 19 cases and about 210 seconds unsharded on software WebGL.
@@ -49,9 +71,11 @@ Hide a real browser tab mid-wave for about 12 seconds. On return, confirm pendin
 
 ## Code guide
 
+- [Arcade](src/ui/arcade.js) switches modes and saves times. [Sky Rush](src/world/skyRush.js) places and updates gates. [Ghosts](src/world/ghost.js) record and replay positions at fixed intervals. [Sunfall](src/player/sunfall.js) handles the solar strike and Shatter. [The Undertow](src/enemies/undertow.js) handles the boss model, attack patterns and vulnerability windows.
+- [Campaign](src/ui/campaign.js) handles difficulty and upgrades. [Arenas](src/world/arenas.js) supply landmarks and colliders. Switch through `setArena` in [beach.js](src/world/beach.js) so sky, water, scenery, physics and recharge routes change together.
 - [Core](src/core) holds state, rendering, input, audio, assets, collisions, events, springs, helpers and quality tiers. [World](src/world) holds beach, ocean, sun pools, sky and scenery. [Effects](src/vfx) and [UI](src/ui) provide feedback.
 - [Player](src/player), [weapons](src/weapons) and [enemies](src/enemies) implement gameplay. `monsterModel.js` wraps the matching `waterCreature.js` kind. It adds glow anchors and the HP bar and pools monsters with `acquireMonster` and `releaseMonster`. `monsters.js` owns spawning, damage, death, abilities and `updateMonsters`. `waveComposition.js` holds pure `pickKind`, `waveCount`, `waveKinds` and capacity calculations.
-- `window.__game` exposes `renderer`, `scene`, `camera`, `state`, `player`, `enemies`, `quality`, `killAll` and `aimAt`. Use `?debug=1` for frame times and `?q=low|medium|high|ultra` to override automatic quality.
+- `window.__game` exposes `renderer`, `scene`, `camera`, `state`, `player`, `enemies`, `quality`, `rush`, `killAll` and `aimAt`. Use `?debug=1` for frame times and `?q=low|medium|high|ultra` to override automatic quality.
 
 ### Gameplay configuration
 
@@ -60,6 +84,7 @@ In [src/config](src/config), choose the module for the value you need.
 - `session.js` holds HP and charge caps and the title and new-run defaults.
 - `player.js` sets radius, ocean grace, rip current, movement, jumping, gravity and regeneration. `src/core/state.js` re-exports `OCEAN_GRACE` and `PLAYER_R`.
 - `weapons.js` holds IDs, cadence, costs, damage, spread and projectile values including water jets.
-- `waves.js` sets the final wave, count, stagger, clear delay, rewards and banner text (`WAVE_SUBS`).
+- `arcade.js` and `skyRush.js` set Sunfall charge, ghost limits, routes and medal times. `powers.js` controls Nova, Stasis and Surge.
+- `waves.js` sets arenas, difficulty, lineups, Endless rotation, stagger, clear delay, rewards and banner text (`WAVE_SUBS`).
 - `powerups.js` sets pickup, lifetime, cadence, cap and healing values. `src/ui/powerups.js` re-exports `PU_TYPES`.
 - `monsters.js` holds one `MON` entry per kind. `splitsInto` lists the kinds spawned on death. In `monsterModel.js`, `createMonster` rejects a mismatch between `glow` and the builder.

@@ -17,9 +17,43 @@ export const assetsReady = new Promise((resolve) => {
 });
 
 let playReady = false;
+const track = document.getElementById("loadTrack");
+const tip = document.getElementById("tip");
+const tips = [
+  ["Nova", "Blast nearby enemies"],
+  ["Stasis", "Freeze monsters and incoming jets"],
+  ["Surge", "Chain lightning through a crowd"],
+  ["Sunfall", "Earn a solar strike with aerial kills"],
+  ["Sky Rush", "Sprint to follow the course. Jump onto high gates."],
+  ["Shatter", "Dash through a frozen enemy"],
+  ["Dash", "Slip through a wave without taking damage"],
+  ["Sun pools", "Follow the gold rings on your radar to recharge"],
+];
+let index = 0;
+const rotateTip = setInterval(() => {
+  index = (index + 1) % tips.length;
+  tip.firstElementChild.textContent = tips[index][0];
+  tip.lastChild.textContent = " " + tips[index][1];
+}, 3600);
+let progress = 0;
+// Reserve the last part for GPU calibration, shader compilation and UI warmup.
+// Loaders discover additional dependencies, so don't let the bar run backward.
+export function loadingStage(value, label) {
+  progress = Math.max(progress, value);
+  track.firstElementChild.style.transform = "scaleX(" + progress / 100 + ")";
+  track.setAttribute("aria-valuenow", String(Math.round(progress)));
+  if (label) document.getElementById("playBtn").textContent = label;
+}
 function updateLoading() {
   const button = document.getElementById("playBtn");
   button.disabled = !idle || !renderingReady || failures.size > 0;
+  if (!idle) loadingStage((60 * loaded) / Math.max(total, 1));
+  else loadingStage(60);
+  if (!button.disabled || failures.size) {
+    clearInterval(rotateTip);
+    track.classList.add("hidden");
+    tip.classList.add("hidden");
+  }
   if (!button.disabled) {
     if (!playReady) {
       playReady = true;
@@ -29,11 +63,13 @@ function updateLoading() {
     }
   } else {
     playReady = false;
-    button.textContent = !idle
-      ? `Loading ${loaded} of ${total}`
-      : !renderingReady
-        ? "Preparing graphics"
-        : "Loading…";
+    button.textContent = failures.size
+      ? "Load failed"
+      : !idle
+        ? `Loading ${loaded} of ${total}`
+        : !renderingReady
+          ? "Preparing graphics"
+          : "Loading…";
   }
   document.getElementById("loadingProgress").textContent = failures.size
     ? "A game file couldn't load. Reload the page to try again."

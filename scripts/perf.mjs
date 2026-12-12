@@ -168,6 +168,9 @@ async function runOnce(origin) {
         });
       }
       await page.evaluate(() => window.__game.killAll());
+      if (wave === 2 || wave === 4) {
+        await page.locator("#choices button").first().click();
+      }
     }
     await page.waitForFunction(() => window.__perf.endMs, null, {
       timeout: 60000,

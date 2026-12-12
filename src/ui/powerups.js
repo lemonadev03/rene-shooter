@@ -1,3 +1,4 @@
+import { resolveCollision } from "../core/collision.js";
 import * as THREE from "three";
 import { rand, titleCase } from "../core/utils.js";
 import { scene, state as S, player, powerups } from "../core/state.js";
@@ -110,6 +111,7 @@ function spawnPowerup() {
   } while (Math.hypot(x - player.pos.x, z - player.pos.z) < 7 && tries < 8);
   const { g, orb, ring } = acquirePowerup(t);
   g.position.set(x, 0, z);
+  resolveCollision(g.position, 0.65);
   scene.add(g);
   powerups.push({ g, orb, ring, t, life: POWERUP_LIFETIME, phase: rand(0, 6) });
   spawnP(g.position.clone().setY(1), 16, t.col, 2, 0.6, 0, 2.2);

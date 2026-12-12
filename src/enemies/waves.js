@@ -8,9 +8,10 @@ import { pickKind, waveCount } from "./waveComposition.js";
 import { MAX_HP, MAX_CHARGE } from "../config/session.js";
 import {
   FINAL_WAVE,
-  STAGGER_FLOOR_MS,
-  STAGGER_BASE_MS,
-  STAGGER_SLOPE_MS,
+  STAGGER_MS,
+  waveArena,
+  waveTemplate,
+  ARENAS,
   CLEAR_DELAY_S,
   NEXT_WAVE_DELAY_MS,
   WAVE_CLEAR_HP,
@@ -63,16 +64,24 @@ export function cancelWaveSpawns() {
 }
 export function resetWaves() {
   cancelWaveSpawns();
+  timersPaused = false;
   if (waveState.nextTimer) cancelTimer(waveState.nextTimer);
   waveState.nextTimer = null;
   waveState.clearT = 0;
 }
 export function spawnWave(n) {
   S.wave = n;
-  document.getElementById("wavePill").textContent = "WAVE " + n;
-  const count = waveCount(n);
+  const template = waveTemplate(n);
+  const endless = n > FINAL_WAVE;
+  document.getElementById("wavePill").textContent =
+    S.game === "duel"
+      ? "Boss duel"
+      : endless
+        ? "ENDLESS " + n
+        : "WAVE " + n + " / " + FINAL_WAVE;
+  const count = S.game === "duel" ? 1 : waveCount(n);
   waveState.pending = count;
-  showBanner("WAVE " + n, WAVE_SUBS[n] || "Water monsters inbound.");
+  if (S.game !== "duel") showBanner("WAVE " + n, WAVE_SUBS[template]);
   beep(180, 0.25, "sawtooth", 0.07, -80);
   setTimeout(() => beep(240, 0.2, "sawtooth", 0.06, -60), 200);
   for (let i = 0; i < count; i++) {
@@ -81,11 +90,17 @@ export function spawnWave(n) {
         waveState.spawnTimers.delete(timer);
         waveState.pending--;
         if (S.mode !== "play") return;
+        // Lead with an enemy in the sightline, then bring in flankers.
+        const kind = pickKind(n, i);
+        if (i === 0) {
+          addEnemy(kind, 0, 9, template === FINAL_WAVE);
+          return;
+        }
         const side = Math.random();
         let x, z;
-        if (side < 0.55) {
-          x = rand(-44, 44);
-          z = rand(9, 15);
+        if (i < 3 || side < 0.58) {
+          x = (i % 2 ? 1 : -1) * rand(5, i < 3 ? 12 : 36);
+          z = rand(8, 14);
         } else if (side < 0.78) {
           x = -46;
           z = rand(-24, 12);
@@ -93,9 +108,9 @@ export function spawnWave(n) {
           x = 46;
           z = rand(-24, 12);
         }
-        addEnemy(pickKind(n, i), x, z);
+        addEnemy(kind, x, z);
       },
-      i * Math.max(STAGGER_FLOOR_MS, STAGGER_BASE_MS - n * STAGGER_SLOPE_MS),
+      (i * STAGGER_MS[template]) / (endless ? 1.25 : 1),
     );
     waveState.spawnTimers.add(timer);
   }
@@ -105,9 +120,10 @@ export function killAll() {
   // Iteration also visits any droplets spawned by a Puddler's death.
   for (const e of enemies) killEnemy(e);
 }
-export function updateWaves(dt, gameOver) {
+export function updateWaves(dt, gameOver, travel) {
   for (let i = enemies.length - 1; i >= 0; i--) {
     if (enemies[i].dead) {
+      if (enemies[i].boss) cancelWaveSpawns();
       releaseMonster(enemies[i]);
       enemies.splice(i, 1);
     }
@@ -120,7 +136,14 @@ export function updateWaves(dt, gameOver) {
   waveState.clearT += dt;
   if (waveState.clearT > CLEAR_DELAY_S) {
     waveState.clearT = 0;
-    if (S.wave >= FINAL_WAVE) gameOver(true);
+    if (S.wave === FINAL_WAVE) gameOver(true);
+    else if (S.wave > FINAL_WAVE) {
+      showBanner("WAVE CLEAR", "Next stop · " + ARENAS[waveArena(S.wave + 1)]);
+      waveState.nextTimer = scheduleTimer(() => {
+        waveState.nextTimer = null;
+        if (S.mode === "play") travel(S.wave + 1);
+      }, NEXT_WAVE_DELAY_MS);
+    } else if (waveArena(S.wave + 1) !== S.arena) travel(S.wave + 1);
     else {
       S.hp = Math.min(MAX_HP, S.hp + WAVE_CLEAR_HP);
       S.water = Math.min(MAX_CHARGE, S.water + WAVE_CLEAR_CHARGE);

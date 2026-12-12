@@ -141,10 +141,10 @@ async function settleDom(deadline) {
   } while (stable < SETTLE_FRAMES && previous < deadline);
 }
 
-// Every symbol the HUD can still show as text (sponge pips, infinity ammo, the
-// hitmarker cross). A glyph that has never been drawn costs the browser over
+// Prepaint the jump counter, countdown and
+// hitmarker cross. A glyph that has never been drawn costs the browser over
 // 100 ms the first time on a cold cache, which would land in the middle of wave 1.
-const UI_GLYPHS = "◉ ∞ ✕";
+const UI_GLYPHS = "◆ · × ✕ –";
 
 // The first paint of the HUD, banner and end screen makes the browser compile its own
 // blur and text shaders. On a cold shader cache that blocks the GPU process for over
@@ -223,7 +223,7 @@ export async function warmDom() {
   // Paint exact end-screen content, including its final-size text runs.
   await settleDom(deadline);
   $("endTitle").textContent = "BEACH SAVED";
-  $("endSub").textContent = "Every water monster evaporated.";
+  $("endSub").textContent = "Keep your upgrades and score in Endless.";
   await settleDom(deadline);
   feedItem.remove();
   for (const restore of restores) restore();

@@ -75,7 +75,7 @@ const water = new THREE.MeshPhysicalMaterial({
 water.onBeforeCompile = (shader) => {
   shader.uniforms.wcTime = time;
   shader.uniforms.wcRipple = { value: ripple };
-  const vary = `uniform float wcTime; attribute vec3 aWater; attribute vec4 aBoil; varying vec3 vFlow; varying vec3 vWater;`;
+  const vary = `uniform float wcTime; attribute vec3 aWater; attribute vec4 aBoil; varying vec3 vFlow; varying vec3 vWater; varying vec3 vTint;`;
   shader.vertexShader = vary + "\n" + shader.vertexShader;
   // Deform after morphing: the wind-up remains a single continuous sculpture.
   shader.vertexShader = shader.vertexShader.replace(
@@ -83,6 +83,12 @@ water.onBeforeCompile = (shader) => {
     `
 #include <displacementmap_vertex>
 vFlow=transformed;vWater=aWater;
+// Pigment the water by species without splitting the shared transmission pass.
+const vec3 palette[8] = vec3[8](
+  vec3(.12,.59,1.),vec3(.08,.23,.85),vec3(.02,.95,.75),vec3(.18,.78,1.),
+  vec3(1.,.18,.12),vec3(.59,.18,1.),vec3(.09,.65,.61),vec3(.26,1.,.23)
+);
+vTint=palette[int(aWater.z)];
 float phase=dot(modelMatrix[3].xz,vec2(1.17,2.31));
 float wave=sin(position.y*19.+wcTime*3.8+position.z*11.+phase)*sin(position.x*17.+wcTime*1.6);
 float swell=sin(position.z*12.+position.y*9.+wcTime*2.7+phase);
@@ -92,7 +98,7 @@ transformed+=aBoil.xyz*sin(boilAge*36.)*max(0.,1.-boilAge*2.);
 `,
   );
   shader.fragmentShader =
-    `uniform float wcTime;uniform sampler2D wcRipple;varying vec3 vFlow;varying vec3 vWater;${noiseGLSL}` +
+    `uniform float wcTime;uniform sampler2D wcRipple;varying vec3 vFlow;varying vec3 vWater;varying vec3 vTint;${noiseGLSL}` +
     shader.fragmentShader;
   shader.fragmentShader = shader.fragmentShader
     .replace(
@@ -102,7 +108,7 @@ transformed+=aBoil.xyz*sin(boilAge*36.)*max(0.,1.-boilAge*2.);
 vec3 flowP=vFlow*13.+vec3(wcTime*.22,wcTime*1.35,-wcTime*.4);
 float churn=noise3(flowP),fine=texture2D(wcRipple,vFlow.xy*5.+wcTime*.03).x;
 float foam=smoothstep(.28,.66,vWater.x)*smoothstep(.45,.76,churn+fine*.16);
-diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.97,.96),foam);
+diffuseColor.rgb=mix(mix(diffuseColor.rgb,vTint,.56),vec3(.92,.97,.96),foam);
 `,
     )
     .replace(
@@ -138,7 +144,7 @@ material.transmissionAlpha=1.;
 // Vertex radius supplies optical path length: thin fins stay clear, thick wave absorbs teal.
 material.thickness=thickness*max(.035,vWater.y);
 material.attenuationDistance=attenuationDistance;
-material.attenuationColor=attenuationColor;
+material.attenuationColor=mix(attenuationColor,vTint,.54);
 vec3 pos=vWorldPosition;
 vec3 v=normalize(cameraPosition-pos);
 vec3 n=transformNormalByInverseViewMatrix(normal,viewMatrix);
@@ -146,7 +152,7 @@ vec4 transmitted=getIBLVolumeRefraction(n,v,material.roughness,material.diffuseC
 material.transmissionAlpha=mix(1.,transmitted.a,material.transmission);
 totalDiffuse=mix(totalDiffuse,transmitted.rgb,material.transmission);
 // Small volume-scattering term from aerated seawater, in addition to absorption.
-totalDiffuse+=vec3(.012,.065,.052)*(1.-exp(-material.thickness*.8))*(1.-foam);
+totalDiffuse+=vTint*.14*(1.-exp(-material.thickness*.8))*(1.-foam);
 #endif
 `,
     )
@@ -162,7 +168,7 @@ gl_FragColor.rgb=min(gl_FragColor.rgb,vec3(64.));
 `,
     );
 };
-water.customProgramCacheKey = () => "sculpted-surf-3";
+water.customProgramCacheKey = () => "sculpted-surf-4";
 
 // All sculpting occurs once per kind. Sweeps have varying radii, flattened blades,
 // corrugated surfaces and Catmull-Rom spines; no cylinders or separate inner cores.
@@ -879,7 +885,7 @@ normal=normalize(normal+vec3(sin(vReef.x*190.),cos(vReef.y*180.),sin(vReef.z*170
   m.customProgramCacheKey = () => "reef-" + stage;
   return (reefMaterials[stage] = m);
 }
-function mergeParts(parts) {
+export function mergeParts(parts) {
   const pos = [],
     col = [],
     norm = [],
@@ -1093,9 +1099,56 @@ function cloud() {
   }
   return (cloudGeo = mergeParts(parts));
 }
+// A pair of luminous eyes in a single draw, inset into each crest. Geometry
+// is shared within a species. All motion comes from the pose and expression.
+const faceGeo = [];
+const eyeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+// half separation, height, depth, width, iris, angle
+const features = [
+  [0.15, 0.74, 0.416, 0.127, 0xffef7d, 0.19],
+  [0.285, 1.57, 0.51, 0.232, 0xffaa3e, 0.36],
+  [0.274, 1.19, 0.274, 0.14, 0x78fff6, 0.27],
+  [0.128, 1.38, 0.205, 0.124, 0xffed72, 0.35],
+  [0.23, 0.89, 0.55, 0.183, 0xff592a, 0.14],
+  [0.213, 0.27, 0.57, 0.182, 0xff91ff, 0.16],
+  [0.192, 0.88, 0.42, 0.16, 0xffb646, 0.25],
+  [0.125, 1.16, 0.27, 0.114, 0xbaff75, 0.4],
+];
+
+function faceGeometry(kind) {
+  if (faceGeo[kind]) return faceGeo[kind];
+  const [sep, , , r, color, angle] = features[kind];
+  const parts = [];
+  for (const side of [-1, 1]) {
+    for (const [tint, x, y, z, w, h, d] of [
+      [0x071735, 0, 0, 0, 1.12, 0.81, 0.67],
+      [color, 0, 0, 0.28, 0.92, 0.61, 0.55],
+      [0x080e2b, -0.13, 0, 0.77, 0.22, 0.43, 0.13],
+      [0xffffff, -0.32, 0.21, 0.85, 0.14, 0.14, 0.09],
+    ]) {
+      parts.push({
+        g: transformed(
+          new THREE.SphereGeometry(1, 10, 6),
+          side * (sep + x * r),
+          y * r,
+          z * r,
+          w * r,
+          h * r,
+          d * r,
+          0,
+          0,
+          side * angle,
+        ),
+        color: tint,
+      });
+    }
+  }
+  return (faceGeo[kind] = mergeParts(parts));
+}
+
 const tmpHit = new THREE.Vector3();
 let serial = 0;
-export function createWaterCreature(kind, { scale } = {}) {
+export function createWaterCreature(kind, { scale, pooled = false } = {}) {
   kind = clamp(kind | 0, 0, 7);
   const def = CREATURES[kind],
     G = sculpture(kind),
@@ -1105,7 +1158,16 @@ export function createWaterCreature(kind, { scale } = {}) {
   const pose = new THREE.Group();
   group.add(pose);
   // Each animal owns a local hit attribute; the sculpture is baked once and the physical material stays shared.
-  const bodyGeo = G.geo.clone();
+  // Only aBoil changes per creature. Share the immutable vertex/index buffers
+  // in the permanent game pool. Disposable lab models keep independent buffers.
+  const bodyGeo = pooled ? new THREE.BufferGeometry() : G.geo.clone();
+  if (pooled) {
+    bodyGeo.setIndex(G.geo.index);
+    Object.assign(bodyGeo.attributes, G.geo.attributes);
+    bodyGeo.morphAttributes = G.geo.morphAttributes;
+    bodyGeo.morphTargetsRelative = true;
+    bodyGeo.boundingSphere = G.geo.boundingSphere;
+  }
   const hitOffsets = new Float32Array(bodyGeo.attributes.position.count * 4);
   bodyGeo.setAttribute(
     "aBoil",
@@ -1113,6 +1175,10 @@ export function createWaterCreature(kind, { scale } = {}) {
   );
   const body = new THREE.Mesh(bodyGeo, water);
   pose.add(body);
+  const face = new THREE.Mesh(faceGeometry(kind), eyeMaterial);
+  const [, eyeY, eyeZ] = features[kind];
+  face.position.set(0, eyeY, eyeZ);
+  pose.add(face);
   const wet = new THREE.Mesh(disc, wetMaterial);
   wet.rotation.x = -Math.PI / 2;
   wet.position.y = 0.009;
@@ -1229,6 +1295,28 @@ export function createWaterCreature(kind, { scale } = {}) {
       sy = 1 + breath + boil,
       sz = 1 - breath;
     body.morphTargetInfluences[0] = wind;
+    // Follow the deformation in sculpture(). Furrow during windup and
+    // briefly blink after a hit, independently of frame rate.
+    face.position.y =
+      eyeY +
+      wind *
+        (kind === 1
+          ? 0.49
+          : kind === 4
+            ? 0.18
+            : kind === 3
+              ? 0.12
+              : kind === 5
+                ? 0.085
+                : 0);
+    face.position.z =
+      eyeZ +
+      wind * (kind === 1 ? -0.38 : kind === 4 ? 0.19 : kind === 3 ? -0.26 : 0);
+    face.scale.set(
+      1 + (kind === 4 ? 0.34 : 0.08) * wind,
+      hitAge < 0.065 ? 0.33 : 1 - 0.35 * wind,
+      1,
+    );
     pose.position.set(0, bob, kind === 3 ? strike * 0.72 - wind * 0.16 : 0);
     pose.rotation.set(
       (kind === 1 ? -wind * 0.08 : 0) + strike * 0.1,
@@ -1372,6 +1460,9 @@ export function createWaterCreature(kind, { scale } = {}) {
     pose.rotation.set(0, 0, 0);
     pose.scale.set(1, 1, 1);
     body.morphTargetInfluences[0] = 0;
+    face.position.set(0, eyeY, eyeZ);
+    face.visible = true;
+    face.scale.setScalar(1);
     hitOffsets.fill(0);
     bodyGeo.attributes.aBoil.needsUpdate = true;
     wet.scale.set(
@@ -1391,6 +1482,7 @@ export function createWaterCreature(kind, { scale } = {}) {
   }
   return {
     group,
+    face,
     radius: def.radius * (scale === undefined ? def.s : scale),
     update,
     hit,

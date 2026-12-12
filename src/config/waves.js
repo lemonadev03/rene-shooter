@@ -1,36 +1,57 @@
 // @ts-check
-// Wave tuning: how many monsters spawn, how fast, and the clear rewards.
-// Spawn stagger and the next-wave delay run on wall-clock setTimeout (ms);
-// the clear delay runs on accumulated game time (s). Keep those domains apart.
-// Which monsters spawn lives in src/enemies/waves.js (pickKind).
-
-/** The last wave. Clearing it wins the run. */
-export const FINAL_WAVE = 5;
-/** Monsters in a wave before the per-wave increment (count). */
-export const WAVE_COUNT_BASE = 5;
-/** Extra monsters for each wave number (count per wave). */
-export const WAVE_COUNT_PER_WAVE = 3;
-/** Shortest gap between spawns inside a wave (ms). */
-export const STAGGER_FLOOR_MS = 300;
-/** Gap between spawns in wave 0, before the per-wave slope (ms). */
-export const STAGGER_BASE_MS = 560;
-/** Gap removed from the spawn stagger for each wave number (ms per wave). */
-export const STAGGER_SLOPE_MS = 45;
-/** Game time the field must stay empty before the wave counts as cleared (s). */
+/** Campaign order, indexed by arena. */
+export const ARENAS = ["Sunbreak Bay", "Driftwood Docks", "Neon Atoll"];
+/** Arena index by wave. Index zero is unused. */
+export const WAVE_ARENA = [-1, 0, 0, 1, 1, 2];
+/** Enemy kinds in spawn order. The first Brute in the finale is The Undertow. */
+export const LINEUPS = [
+  [],
+  [0, 0, 3, 0, 0, 3, 0, 0],
+  [0, 3, 4, 0, 1, 0, 3, 0, 4, 0, 3],
+  [0, 2, 3, 5, 0, 4, 1, 2, 0, 3, 5, 2, 0],
+  [6, 0, 7, 3, 2, 5, 1, 4, 0, 6, 3, 2, 0, 4, 5],
+  [1, 0, 3, 2, 0, 4, 3],
+];
+/** Last wave of the campaign (number). */
+export const FINAL_WAVE = LINEUPS.length - 1;
+/** Spawn interval (ms) by wave. Index zero is unused. */
+export const STAGGER_MS = [0, 940, 840, 790, 740, 3000];
+/** Game time that the field must stay empty before a clear (s). */
 export const CLEAR_DELAY_S = 1.6;
-/** Wall-clock pause between the clear banner and the next wave (ms). */
+/** Pause between the clear banner and the next wave (ms). */
 export const NEXT_WAVE_DELAY_MS = 1400;
-/** HP restored when a wave is cleared (HP). */
-export const WAVE_CLEAR_HP = 18;
-/** Charge restored when a wave is cleared (% charge). */
-export const WAVE_CLEAR_CHARGE = 35;
-
-/** Banner copy under "WAVE n", indexed by wave number. Index 0 is unused. */
+/** Health restored between waves in one arena (HP). */
+export const WAVE_CLEAR_HP = 25;
+/** Solar energy restored between waves in one arena (% charge). */
+export const WAVE_CLEAR_CHARGE = 50;
+/** Timed encounter hints, indexed by wave. */
 export const WAVE_SUBS = [
   "",
-  "Droplets and Surfers. Surfers flash before they lunge.",
-  "Gushers burst up close. Jump when a Tide Brute slams.",
-  "Jetters shoot water. Puddlers split in two.",
-  "Coral Wardens hide behind shells. Take out Rain Shamans first: they heal the pack.",
-  "Final wave. Every monster, faster and tougher. Hold the beach.",
+  "Hold fire to evaporate the swarm. Kills restore charge.",
+  "Keep clear of Gushers. Jump over the Brute’s slam.",
+  "Dodge the jets. Puddlers split in two.",
+  "Take out the Rain Shaman before it heals the pack.",
+  "Jump over the rings. Dash past the jets.",
 ];
+/** Enemy health and movement multipliers, by difficulty. */
+export const DIFFICULTIES = [
+  { name: "Easy", hp: 0.75, speed: 0.85 },
+  { name: "Normal", hp: 1, speed: 1 },
+  { name: "Hard", hp: 1.25, speed: 1.12 },
+];
+
+/** Endless mode reuses campaign packs, preserving the same geometry and light budgets. */
+const ENCORE = [3, 4, 5];
+/** @param {number} n Run wave, starting at one. */
+export function waveTemplate(n) {
+  return n <= FINAL_WAVE ? n : ENCORE[(n - FINAL_WAVE - 1) % ENCORE.length];
+}
+/** @param {number} n Run wave, starting at one. */
+export function waveArena(n) {
+  return n <= FINAL_WAVE ? WAVE_ARENA[n] : (n - FINAL_WAVE - 1) % ARENAS.length;
+}
+/** @param {number} n Run wave, starting at one. @param {boolean} boss Is this The Undertow? */
+export function enemyScaleWave(n, boss) {
+  // The boss has its own base health. Cap scaling before chase speed defeats sprint.
+  return Math.min(12, boss ? 1 + Math.max(0, n - FINAL_WAVE) / 3 : n);
+}

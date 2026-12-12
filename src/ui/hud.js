@@ -9,7 +9,6 @@ const EL = {
   waterTxt: $("waterTxt"),
   score: $("score"),
   combo: $("combo"),
-  left: $("enemiesLeft"),
   hint: $("hint"),
   puStack: $("puStack"),
   ocean: $("oceanWarn"),
@@ -45,8 +44,9 @@ function setWeapon(w) {
   document
     .querySelectorAll(".slot")
     .forEach((el, i) => el.classList.toggle("on", i === w - 1));
-  $("ammo").innerHTML =
-    w === 1 ? "∞ <small>/ HEAT RAY</small>" : "◉◉◉ <small>/ SPONGE</small>";
+  $("ammo").querySelector("small").textContent =
+    w === 1 ? "HEAT RAY" : "SPONGE";
+  $("ammo").firstChild.nodeValue = Math.ceil(S.water) + "% ";
   beep(w === 1 ? 500 : 350, 0.08, "square", 0.05);
 }
 // share (Web Share API with clipboard fallback)
@@ -115,8 +115,9 @@ const PU_LINE = {
   freeze: "#2dd4bf",
 };
 const puRows = new Map();
+const active = new Set();
 function renderPowerups(powerupTypes) {
-  const active = new Set();
+  active.clear();
   for (const t of powerupTypes) {
     if (!(t.dur > 0 && S.pu[t.k] > 0)) continue;
     active.add(t.k);
@@ -133,7 +134,7 @@ function renderPowerups(powerupTypes) {
       row = { el, secs, line, text: "", width: "" };
       puRows.set(t.k, row);
     }
-    EL.puStack.append(row.el);
+    if (!row.el.parentNode) EL.puStack.append(row.el);
     const text = `${Math.ceil(S.pu[t.k])} s`;
     if (row.text !== text) {
       row.text = text;
@@ -181,16 +182,19 @@ function placeBanner() {
   bannerEl.style.top = `${Math.max(window.innerHeight * 0.21, below)}px`;
 }
 
-export function updateHud(frame, expectedAlive, powerupTypes) {
-  if (frame - _hudFrame >= 5) {
+export function updateHud(frame, powerupTypes, force = false) {
+  if (force || frame - _hudFrame >= 5) {
     _hudFrame = frame;
     setText("combo", S.combo > 1 ? "Combo ×" + S.combo : "");
     setWidth("hpBar", S.hp + "%");
     setText("hpTxt", Math.ceil(S.hp));
     setWidth("waterBar", S.water + "%");
-    setText("waterTxt", Math.ceil(S.water) + "%");
+    const charge = Math.ceil(S.water) + "%";
+    if (_last.waterTxt !== charge)
+      $("ammo").firstChild.nodeValue = charge + " ";
+    setText("waterTxt", charge);
     setText("score", S.score.toLocaleString());
-    setText("left", expectedAlive + " left");
+
     renderPowerups(powerupTypes);
   }
 }

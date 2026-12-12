@@ -34,6 +34,10 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 - Decode off-thread with `ImageBitmapLoader` (`imageOrientation: "flipY"`, `premultiplyAlpha: "none"`, `colorSpaceConversion: "none"`). Keep the `TextureLoader` fallback where unsupported (Safari before 17, Firefox before 98).
 - Wrap every startup load in `trackAssetTask` in [assets.js](src/core/assets.js) so `assetsReady` cannot resolve between attempts. Allow three attempts, waiting 300 ms then 1 s. Only final failures and rejected groups reach `failures` and the error UI. The separate manager in `src/weapons/solarSoakerHD.js` follows the same retry policy.
 
+## Game modes
+
+Use Campaign, Sky Rush and Boss duel in the menu. Endless continues a campaign win. Sunfall is the charged solar strike. Shatter is a dash through a frozen enemy. Keep Sky Rush independent of wave timers, combat controls and the viewmodel. Reset the course, ghost, Sunfall, active powers and tracked targets on restart or arena change. Campaign travel preserves upgrades and stored solar power.
+
 ## Tuning and rendering
 
 - [main.js](src/main.js) owns startup, transitions and frame order. Use [the code guide](README.md#code-guide) to find systems and debug hooks.
