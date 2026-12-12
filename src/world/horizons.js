@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildFestival } from "./festival.js";
 
 // The offshore scenery is painted with baked face colours. Build directly into
 // one indexed buffer per independently moving part, with no lights, shadows,
@@ -25,6 +26,7 @@ function mural(parent, name) {
     }
     indices.push(n, n + 1, n + 2);
     if (d) indices.push(n, n + 2, n + 3);
+    return n;
   }
   // A box with a lit top, shaded sides and a bottom when seen from below.
   function box(hex, x, y, z, w, h, d, light = 1) {
@@ -677,7 +679,13 @@ function festival(parent) {
   };
 }
 
-export function buildHorizon(group, index, drift = [0, 0, 0]) {
+export function buildHorizon(
+  group,
+  index,
+  drift = [0, 0, 0],
+  solids = [],
+  beachfront = [],
+) {
   const art = mural(group, "Distant coastline");
   const actors = [];
   ridge(art, index);
@@ -712,7 +720,10 @@ export function buildHorizon(group, index, drift = [0, 0, 0]) {
     boardwalk(art);
     actors.push(festival(group));
   }
-  art.finish();
+  const animateFestival = buildFestival(group, art, index, solids, beachfront);
+  const position = art.finish().geometry.attributes.position;
+  position.setUsage(THREE.DynamicDrawUsage);
+  actors.push((t) => animateFestival(position, t));
   const animate = (t) => {
     for (const update of actors) update(t);
   };

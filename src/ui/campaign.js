@@ -18,7 +18,37 @@ const upgrades = [
   ],
 ];
 
-let muted = false;
+function toggleAudio(type, label, icon, apply) {
+  const buttons = document.querySelectorAll("." + type + "Btn");
+  const key = "rene." + type;
+  let enabled = true;
+  try {
+    enabled = localStorage.getItem(key) !== "off";
+  } catch {
+    /* Private browsing. */
+  }
+  function render() {
+    apply(enabled);
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", String(enabled));
+      button.title = label + (enabled ? " on" : " off");
+      if (button.closest("#pause")) button.textContent = button.title;
+    }
+  }
+  for (const button of buttons) {
+    if (button.closest("#title")) button.append(iconEl(icon, "white"));
+    button.onclick = () => {
+      enabled = !enabled;
+      render();
+      try {
+        localStorage.setItem(key, enabled ? "on" : "off");
+      } catch {
+        /* Session only. */
+      }
+    };
+  }
+  render();
+}
 let level = 1;
 const records = new Map();
 function recordKey() {
@@ -94,24 +124,40 @@ export function initCampaign({ pause, resume, home }) {
   };
   $("easier").onclick = () => changeLevel(-1);
   $("harder").onclick = () => changeLevel(1);
-  for (const button of document.querySelectorAll(".soundBtn")) {
-    button.onclick = () => {
-      muted = !muted;
-      setMuted(muted);
-      for (const control of document.querySelectorAll(".soundBtn")) {
-        control.textContent = muted ? "Sound off" : "Sound on";
-      }
-    };
-  }
-  let music = true;
-  for (const button of document.querySelectorAll(".musicBtn")) {
-    button.onclick = () => {
-      music = !music;
-      setMusicEnabled(music);
-      for (const control of document.querySelectorAll(".musicBtn"))
-        control.textContent = music ? "Music on" : "Music off";
-    };
-  }
+  toggleAudio("sound", "Sound", "speaker-high", (enabled) =>
+    setMuted(!enabled),
+  );
+  toggleAudio("music", "Music", "music-notes", setMusicEnabled);
+  $("cabinet").prepend(iconEl("trophy", "#ffdd48"));
+  document.querySelector("#title .helpBtn").append(iconEl("question", "white"));
+  const modes = [...document.querySelectorAll("[data-mode]")];
+  addEventListener("keydown", (e) => {
+    if (
+      state.mode !== "title" ||
+      e.repeat ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    if (
+      e.code === "Enter" &&
+      (!e.target.closest?.("button") || e.target.dataset?.mode === state.game)
+    ) {
+      e.preventDefault();
+      $("playBtn").click();
+    } else if (["ArrowLeft", "ArrowRight"].includes(e.code)) {
+      const index = modes.findIndex((b) => b.dataset.mode === state.game);
+      const next =
+        modes[
+          (index + (e.code === "ArrowRight" ? 1 : -1) + modes.length) %
+            modes.length
+        ];
+      next.click();
+      next.focus();
+    }
+  });
   for (const button of document.querySelectorAll(".helpBtn"))
     button.onclick = () => $("guide").showModal();
   for (const button of document.querySelectorAll(".home"))

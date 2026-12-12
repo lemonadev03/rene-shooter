@@ -162,6 +162,14 @@ export function setMusicEnabled(value) {
   if (!value) score?.stop();
 }
 export function playCue(name, gateIndex = 0) {
+  if (name === "menu" && AC?.state === "suspended" && !muted) {
+    AC.resume()
+      .then(() => {
+        if (AC.state === "running") playCue("menu");
+      })
+      .catch(() => {});
+    return false;
+  }
   if (!AC || AC.state !== "running" || muted || activeVoices.size >= GLOBAL_CAP)
     return false;
   let cue = cues.get(name);

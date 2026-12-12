@@ -451,6 +451,44 @@ const gestures = {
       for (const p of [50, 57, 66, 76]) note("keys", 0.17, p, 0.12, 1.5);
     },
   ],
+  guard: [
+    0.3,
+    ({ sweep, note }) => {
+      sweep(0, 0.22, 320, 990, 0.12);
+      note("hat", 0, 45, 0.17);
+    },
+  ],
+  block: [
+    0.38,
+    ({ sweep, note }) => {
+      sweep(0, 0.24, 700, 90, 0.16);
+      note("rim", 0, 35, 0.24);
+    },
+  ],
+  perfect: [
+    1,
+    ({ run, sweep, note }) => {
+      note("kick", 0, 37, 0.43);
+      sweep(0, 0.46, 149, 44, 0.17);
+      sweep(0.05, 0.45, 444, 1332, 0.1);
+      run([73, 80, 85], 0.056, 0.2);
+    },
+  ],
+  overdrive: [
+    0.96,
+    ({ sweep, note, run }) => {
+      note("kick", 0, 41, 0.38);
+      sweep(0.01, 0.64, 82, 328, 0.16);
+      run([57, 64, 69, 76, 81], 0.078, 0.17);
+    },
+  ],
+  trophy: [
+    1.1,
+    ({ run, note }) => {
+      run([76, 80, 83, 88], 0.086, 0.12);
+      for (const pitch of [64, 71, 76]) note("keys", 0.26, pitch, 0.08, 0.8);
+    },
+  ],
   // Patterns emitted by The Undertow.
   breaker: [
     0.78,

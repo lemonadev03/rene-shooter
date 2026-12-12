@@ -72,6 +72,7 @@ import { initHitmarker, updateHitmarker } from "./vfx/hitmarker.js";
 import { PU_TYPES, updatePowerups, releasePowerup } from "./ui/powerups.js";
 import {
   updateHud,
+  updateFlank,
   setWeapon,
   initShares,
   initWeaponSlots,
@@ -85,6 +86,19 @@ import {
   updateRecord,
 } from "./ui/campaign.js";
 import { initPowers, resetPowers, updatePowers } from "./player/powers.js";
+import {
+  breaker,
+  initBreaker,
+  updateBreaker,
+  resetBreaker,
+} from "./player/breaker.js";
+import {
+  initTrophies,
+  resetBonuses,
+  finishTrophies,
+  updateBonuses,
+  breakerCue,
+} from "./ui/trophies.js";
 import { initAbilities, updateAbilities } from "./ui/abilities.js";
 import {
   initScreenFX,
@@ -143,6 +157,9 @@ function gameOver(won) {
     : "The water monsters took the beach.";
   renderEndStats();
   showResult(won);
+  finishTrophies(won);
+  resetBreaker();
+  resetBonuses();
   resetSunfall();
   clearArcade();
   $("end").classList.remove("hidden");
@@ -170,7 +187,10 @@ function resume() {
   $("hud").classList.remove("hidden");
   requestPointerLock();
 }
-function clearArena() {
+function clearArena(newRun = false) {
+  resetBreaker();
+  resetBonuses(newRun);
+  updateFlank(true);
   setHeatRayLoop(false);
   resetWaves();
   resetInput();
@@ -212,7 +232,7 @@ function travel(wave) {
   showUpgrades(() => enterArena(wave));
 }
 function startGame() {
-  clearArena();
+  clearArena(true);
   Object.assign(state, {
     arena: selectedArena(),
     runTime: 0,
@@ -286,6 +306,8 @@ initParticles();
 initRush();
 initSunfall();
 initPowers();
+initBreaker(breakerCue);
+initTrophies();
 initAbilities();
 initScreenFX();
 initBeam();
@@ -327,6 +349,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.__game = {
+  breaker,
   renderer,
   quality,
   scene,
@@ -395,6 +418,7 @@ function animate(now) {
       renderFrame(dt);
       return;
     }
+    updateBonuses(dt);
     const racing = state.game === "rush";
     if (racing) steerRace(dt);
     applyLookInput(dt);
@@ -422,8 +446,10 @@ function animate(now) {
     updatePowers(dt);
     updateSunfall(dt);
     updateAbilities(dt);
+    updateBreaker(dt);
     updateProjectiles(dt, ++frame);
     if (state.stasis <= 0) updateMonsters(dt, t, fireWaterJet);
+    updateFlank();
     updateWaves(dt, gameOver, travel);
     if (state.comboT > 0) {
       state.comboT -= dt;

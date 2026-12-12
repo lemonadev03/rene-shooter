@@ -149,9 +149,16 @@ function tryJump() {
   jumpBuffer = JUMP_BUFFER_TIME;
   consumeJump();
 }
+// A successful guard consumes the hit before HP and combo are changed.
+// Registration keeps the controller independent of the monster damage code.
+let damageGuard;
+export function setDamageGuard(guard) {
+  damageGuard = guard;
+}
 function hurtPlayer(dmg) {
   if (player.hurtCd > 0 || player.dashTime > 0 || S.mode !== "play") return;
   player.hurtCd = HURT_COOLDOWN;
+  if (damageGuard?.()) return;
   S.hp -= dmg;
   S.shake = HURT_SHAKE;
   S.combo = 0;
@@ -331,7 +338,7 @@ export function updateSurvival(dt) {
   }
   if (spot && input.keys.KeyR && Math.random() < 0.3)
     beep(rand(700, 1100), 0.05, "sine", 0.02);
-  EL.hint.classList.toggle("show", S.water < LOW_CHARGE_HINT);
+  EL.hint.classList.toggle("show", !S.overdrive && S.water < LOW_CHARGE_HINT);
   // 🌊 the sea heals for a short dip, then a rip current drains HP harder the longer you stay
   if (inOcean) player.oceanTime += dt;
   else

@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { startServer } from "./serve.mjs";
-import { HEAT_RAY_COOLDOWN, SPONGE_COOLDOWN } from "../src/config/weapons.js";
+import {
+  HEAT_RAY_COOLDOWN,
+  HEAT_RAY_COOLDOWN_RAPID,
+  SPONGE_COOLDOWN,
+  SPONGE_COOLDOWN_RAPID,
+} from "../src/config/weapons.js";
 
 // Regression suite for fixed gameplay bugs. Each case reproduces the original
 // bug and asserts the fixed behavior. The RS-nn ids come from the bug report.
@@ -61,6 +66,7 @@ const installKit = async (page) => {
       waves,
       controller,
       hud,
+      projectiles,
       hurts: [],
       shots: [],
       banner: [],
@@ -498,6 +504,186 @@ const desktopEffectsCreaturesSlam = (browser) =>
           `melee resumed late: ${JSON.stringify(hurts)}`,
         );
         return JSON.stringify(hurts.slice(0, 2));
+      },
+    );
+
+    await runCase(
+      group,
+      "flank arrow tracks unseen attacks and clears under Stasis",
+      async () => {
+        const bearings = await page.evaluate(() => {
+          const { fixture, core, hud, monsters } = window.__e2e;
+          fixture();
+          const arrow = document.getElementById("flank");
+          const sample = () => {
+            hud.updateFlank();
+            return [
+              arrow.classList.contains("hidden"),
+              arrow.classList.contains("urgent"),
+              arrow.style.transform,
+            ];
+          };
+          const actor = monsters.addEnemy(0, 0, -6);
+          core.look.yaw = 0;
+          actor.tell.visible = false;
+          const front = sample();
+          actor.pos.set(-4, 0, -10);
+          const right = sample();
+          actor.tell.visible = true;
+          const danger = sample();
+          core.state.stasis = 1;
+          const frozen = sample();
+          core.state.stasis = 0;
+          actor.pos.set(0, 0, -20);
+          const far = sample();
+          return { front, right, danger, frozen, far };
+        });
+        assert.ok(bearings.front[0] && bearings.frozen[0] && bearings.far[0]);
+        assert.deepEqual(bearings.right.slice(0, 2), [false, false]);
+        assert.match(bearings.right[2], /rotate\(90deg\)/);
+        assert.deepEqual(bearings.danger.slice(0, 2), [false, true]);
+      },
+    );
+    await runCase(
+      group,
+      "Reversal counters five enemies, triggers Overdrive and saves trophies",
+      async () => {
+        await page.evaluate(() => {
+          const kit = window.__e2e;
+          kit.fixture();
+          for (let x = -4; x <= 4; x += 2) kit.monsters.addEnemy(0, x, -3);
+        });
+        await page.keyboard.press("g");
+        const counter = await page.evaluate(() => {
+          const { breaker, state } = window.__game;
+          state.water = 20;
+          window.__e2e.controller.hurtPlayer(15);
+          return [breaker.perfects, state.hp, state.water, state.kills];
+        });
+        // Damage travels with the crest. No targets should die on interception.
+        assert.deepEqual(counter, [1, 100, 50, 0]);
+        await page.waitForFunction(() => window.__game.state.kills === 5);
+        await page.locator("#overdrive").waitFor({ state: "visible" });
+        const burst = await page.evaluate(() => {
+          const { core, hud, shots, projectiles } = window.__e2e;
+          const { state, player, input } = core;
+          const fire = (weapon, water) => {
+            hud.setWeapon(weapon);
+            state.water = water;
+            input.mouseDown = true;
+            player.fireCd = 0;
+            projectiles.shoot(0);
+            input.mouseDown = false;
+            projectiles.shoot(0);
+            return [player.fireCd, state.water];
+          };
+          return {
+            combo: state.combo,
+            remaining: state.overdrive,
+            heat: fire(1, 12),
+            sponge: fire(2, 0),
+            shots: shots.map((shot) => shot.weapon),
+          };
+        });
+        assert.equal(burst.combo, 5);
+        assert.ok(burst.remaining > 4 && burst.remaining <= 5);
+        assert.deepEqual(burst.heat, [HEAT_RAY_COOLDOWN_RAPID, 12]);
+        assert.deepEqual(burst.sponge, [SPONGE_COOLDOWN_RAPID, 0]);
+        assert.deepEqual(burst.shots, [1, 2]);
+        await page.evaluate(() => {
+          window.__game.state.overdrive = 0.02;
+        });
+        await page.locator("#overdrive").waitFor({ state: "hidden" });
+        assert.equal(
+          await page.evaluate(() => window.__game.state.overdrive),
+          0,
+        );
+
+        await page.keyboard.press("p");
+        await startRun(page, "#retry");
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const { breaker, state } = window.__game;
+            return [
+              breaker.active,
+              breaker.cooldown,
+              breaker.perfects,
+              state.overdrive,
+              state.combo,
+            ];
+          }),
+          [0, 0, 0, 0, 0],
+        );
+        assert.equal(await page.locator("#overdrive").isVisible(), false);
+        await page.keyboard.press("p");
+        await page.locator(".home:visible").click();
+        await page.locator("#cabinet").click();
+        await page.locator("#trophies[open]").waitFor();
+        const saved = await page.evaluate(() =>
+          JSON.parse(localStorage.getItem("rene.trophies")),
+        );
+        assert.ok(Array.isArray(saved));
+        assert.ok(saved.includes("perfect"), "perfect guard trophy missing");
+        assert.ok(saved.includes("combo"), "five-hit combo trophy missing");
+        assert.equal(new Set(saved).size, saved.length);
+        assert.equal(await page.locator("#collection li").count(), 12);
+        assert.equal(
+          await page.locator("#collection .earned").count(),
+          saved.length,
+        );
+        await page.locator("#trophies button").click();
+        assert.equal(await page.locator("#trophies").isVisible(), false);
+        await page.keyboard.press("ArrowRight");
+        assert.equal(
+          await page.locator("#title").getAttribute("data-game"),
+          "rush",
+        );
+        await page.keyboard.press("ArrowLeft");
+        assert.equal(
+          await page.locator("#title").getAttribute("data-game"),
+          "campaign",
+        );
+      },
+    );
+    await runCase(
+      group,
+      "Enter selects the focused mode before launching",
+      async () => {
+        await page.locator("[data-mode=campaign]").focus();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Enter");
+        assert.equal(
+          await page.locator("#title").getAttribute("data-game"),
+          "rush",
+        );
+        assert.equal(
+          await page.evaluate(() => window.__game.state.mode),
+          "title",
+        );
+        await page.keyboard.press("ArrowLeft");
+        assert.equal(
+          await page.locator("#title").getAttribute("data-game"),
+          "campaign",
+        );
+      },
+    );
+    await runCase(
+      group,
+      "a sun pool can finish an Overdrive combo",
+      async () => {
+        await startRun(page, "#playBtn");
+        const result = await page.evaluate(() => {
+          const { core, fixture, monsters } = window.__e2e;
+          fixture();
+          const { state, sunPoolSpots } = core;
+          const spot = sunPoolSpots[0];
+          const e = monsters.addEnemy(0, spot.x, spot.z);
+          e.hp = 0.01;
+          state.combo = 4;
+          monsters.updateMonsters(1 / 60, state.time, () => {});
+          return [state.combo, state.overdrive, state.kills];
+        });
+        assert.deepEqual(result, [5, 5, 1]);
       },
     );
   });
@@ -1281,6 +1467,19 @@ const mobileGroup = async (browser) => {
         return JSON.stringify({ before, after });
       },
     );
+    await runCase(group, "touch Reversal guards without firing", async () => {
+      await page.evaluate(() => window.__e2e.fixture());
+      await page
+        .locator("#abilities [data-power=reversal]")
+        .tap({ timeout: 8000 });
+      const result = await page.evaluate(() => {
+        const { breaker, state } = window.__game;
+        const { controller, shots } = window.__e2e;
+        controller.hurtPlayer(15);
+        return [state.hp, breaker.perfects + breaker.blocks, shots.length];
+      });
+      assert.deepEqual(result, [100, 1, 0]);
+    });
   } finally {
     await context.close();
   }

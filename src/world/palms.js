@@ -338,6 +338,7 @@ export function createPalmBatch() {
         hs[i] * s,
         i >= 2,
       );
+    return at(4.75);
   }
 
   function build() {

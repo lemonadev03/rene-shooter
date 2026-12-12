@@ -302,7 +302,7 @@ function atoll(group) {
   return wheel;
 }
 
-export function buildArenas(resortProps, resortColliders, drift) {
+export function buildArenas(resortProps, resortColliders, drift, beachfront) {
   const arenas = [resort, docks, atoll].map((build, i) => {
     const group = new THREE.Group();
     if (i === 0) group.add(resortProps);
@@ -312,7 +312,7 @@ export function buildArenas(resortProps, resortColliders, drift) {
     const solids = colliders.splice(first);
     if (i === 0) solids.push(...resortColliders);
     mergeStaticChildren(group, wheel ? [wheel] : []);
-    const animate = buildHorizon(group, i, drift);
+    const animate = buildHorizon(group, i, drift, solids, beachfront);
     return { group, solids, wheel, animate };
   });
   templates.clear();

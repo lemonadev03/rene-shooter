@@ -29,6 +29,7 @@ export const state = {
   wave: 0,
   combo: 0,
   comboT: 0,
+  overdrive: 0,
   weapon: START_WEAPON,
   shake: 0,
   time: 0,

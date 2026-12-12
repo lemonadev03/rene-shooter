@@ -22,6 +22,7 @@
     "src/config/player.js",
     "src/config/powers.js",
     "src/config/arcade.js",
+    "src/config/breaker.js",
     "src/config/skyRush.js",
     "src/config/weapons.js",
     "src/config/waves.js",

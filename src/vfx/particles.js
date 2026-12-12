@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { rand, canvasTex } from "../core/utils.js";
 import { scene } from "../core/state.js";
+import { initBreakers, resetBreakers, updateBreakers } from "./breakers.js";
 const PMAX = 900;
 const pGeo = new THREE.BufferGeometry();
 const pPos = new Float32Array(PMAX * 3),
@@ -42,6 +43,7 @@ let count = 0,
   overwrite = 0;
 let colorDirty = false;
 export function resetParts() {
+  resetBreakers();
   count = overwrite = 0;
   pGeo.setDrawRange(0, 0);
 }
@@ -73,6 +75,7 @@ function spawnP(pos, n, color, spd = 2.5, life = 0.6, grav = -4, up = 1.8) {
 }
 /** @param {number} dt */
 function updateParts(dt) {
+  updateBreakers(dt);
   if (!count) return;
   for (let idx = count - 1; idx >= 0; idx--) {
     const i = idx * 3;
@@ -106,5 +109,6 @@ function updateParts(dt) {
 export function initParticles() {
   resetParts();
   scene.add(points);
+  initBreakers();
 }
 export { spawnP, updateParts };

@@ -36,3 +36,12 @@ export function medal(seconds, course) {
       ? "Silver"
       : "Bronze";
 }
+
+/** Scored kills per free rapid-fire burst in a combo. */
+export const DRIVE_INTERVAL = 5;
+/** Duration of a burst, game seconds. */
+export const DRIVE_SECONDS = 5;
+/** Upper limit on the time for the Boss duel speed trophy, seconds. */
+export const DUEL_TARGET = 30;
+/** Wave number needed for the Endless trophy. */
+export const ENDLESS_TARGET = 8;

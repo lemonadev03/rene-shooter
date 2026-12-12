@@ -25,6 +25,8 @@ const tips = [
   ["Surge", "Chain lightning through a crowd"],
   ["Sunfall", "Earn a solar strike with aerial kills"],
   ["Sky Rush", "Sprint to follow the course. Jump onto high gates."],
+  ["Reversal", "Block just before impact to send a wave back"],
+  ["Overdrive", "Get a 5× combo for five seconds of free rapid fire"],
   ["Shatter", "Dash through a frozen enemy"],
   ["Dash", "Slip through a wave without taking damage"],
   ["Sun pools", "Follow the gold rings on your radar to recharge"],

@@ -169,17 +169,19 @@ function shoot(dt) {
     setHeatRayLoop(false);
     return;
   }
-  const rapid = S.pu.rapid > 0,
+  const rapid = S.overdrive > 0 || S.pu.rapid > 0,
     mega = S.pu.power > 0;
   const cost =
-    (S.perks.reserve ? 0.5 : 1) *
-    (S.weapon === WEAPON_HEAT_RAY
-      ? rapid
-        ? HEAT_RAY_COST_RAPID
-        : HEAT_RAY_COST
-      : rapid
-        ? SPONGE_COST_RAPID
-        : SPONGE_COST);
+    S.overdrive > 0
+      ? 0
+      : (S.perks.reserve ? 0.5 : 1) *
+        (S.weapon === WEAPON_HEAT_RAY
+          ? rapid
+            ? HEAT_RAY_COST_RAPID
+            : HEAT_RAY_COST
+          : rapid
+            ? SPONGE_COST_RAPID
+            : SPONGE_COST);
   const power = S.perks.flare ? FLARE_MULT : 1;
   // Keep the ribbon attached to the current aim between damage ticks.
   if (S.weapon === WEAPON_HEAT_RAY && player.fireCd > 0 && S.water >= cost) {

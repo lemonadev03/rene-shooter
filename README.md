@@ -4,7 +4,7 @@
 
 [Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
-Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. The game saves scores, times and ghosts locally when browser storage is available.
+Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. Use the left and right arrow keys to switch modes and Enter to play. The trophy button lists 12 goals. The game saves trophies, scores, times, ghosts and audio settings locally when browser storage is available.
 
 ## Sky Rush
 
@@ -24,6 +24,8 @@ Fight The Undertow alone with Sunfall charged. Jump over incoming rings, move si
 
 Win to unlock **Endless** for that run. Keep your score and both upgrades as the arenas cycle with faster spawns. Play again starts a fresh campaign.
 
+Chain five kills within the combo window to start **Overdrive**. Both blasters fire faster without using charge for five seconds. Every fifth kill in the same chain refreshes the timer. The arrow near the crosshair points to the closest offscreen enemy within eight metres and turns red when an attack is imminent.
+
 ## Controls
 
 | Action | Desktop |
@@ -39,6 +41,7 @@ Win to unlock **Endless** for that run. Keep your score and both upgrades as the
 | Nova | Q sends a shockwave up to 15 metres |
 | Stasis | F freezes enemies and their jets for four seconds |
 | Surge | X chains lightning through up to six visible enemies |
+| Reversal | G blocks one hit for 0.65 seconds. A hit in the first 0.25 seconds sends a wave back and restores up to 30 charge |
 | Sunfall | V calls down a solar strike. Kills in midair charge it faster |
 | Shatter | Dash through enemies frozen by Stasis |
 | Pause or resume | P |
@@ -59,7 +62,7 @@ Hide a real browser tab mid-wave for about 12 seconds. On return, confirm pendin
 
 ## Browser checks
 
-The 28 cases include campaign upgrades, movement limits, power combinations, boss phases, Endless, Sky Rush records and replay, Boss duel and touch casting.
+The 33 cases include directional warnings, Reversal, Overdrive, trophy persistence, campaign upgrades, movement limits, power combinations, boss phases, Endless, Sky Rush records and replay, Boss duel and touch casting.
 
 - [The regression suite](scripts/e2e.mjs) has seven independent blocks. Use `desktop-loading`, `desktop-effects-creatures-slam`, `desktop-weapons`, `desktop-restarts` and `desktop-audio` for desktop cases, `mobile` for touch emulation and `startup` for fresh pages. It continues after a failed case, reports a pass/fail table and fails on unexpected request, page or console errors.
 - Full runs write `test-results/e2e.json`. Shards write `test-results/e2e-shard-<i>.json`. The timing weights include startup and use the median per block. The Nov 17, 2026 baseline recorded 19 cases and about 210 seconds unsharded on software WebGL.
@@ -72,6 +75,7 @@ The 28 cases include campaign upgrades, movement limits, power combinations, bos
 ## Code guide
 
 - [Arcade](src/ui/arcade.js) switches modes and saves times. [Sky Rush](src/world/skyRush.js) places and updates gates. [Ghosts](src/world/ghost.js) record and replay positions at fixed intervals. [Sunfall](src/player/sunfall.js) handles the solar strike and Shatter. [The Undertow](src/enemies/undertow.js) handles the boss model, attack patterns and vulnerability windows.
+- [Reversal](src/player/breaker.js) handles timed blocks and the returning wave. [Trophies](src/ui/trophies.js) tracks achievements and Overdrive.
 - [Campaign](src/ui/campaign.js) handles difficulty and upgrades. [Arenas](src/world/arenas.js) supply landmarks and colliders. Switch through `setArena` in [beach.js](src/world/beach.js) so sky, water, scenery, physics and recharge routes change together.
 - [Core](src/core) holds state, rendering, input, audio, assets, collisions, events, springs, helpers and quality tiers. [World](src/world) holds beach, ocean, sun pools, sky and scenery. [Effects](src/vfx) and [UI](src/ui) provide feedback.
 - [Player](src/player), [weapons](src/weapons) and [enemies](src/enemies) implement gameplay. `monsterModel.js` wraps the matching `waterCreature.js` kind. It adds glow anchors and the HP bar and pools monsters with `acquireMonster` and `releaseMonster`. `monsters.js` owns spawning, damage, death, abilities and `updateMonsters`. `waveComposition.js` holds pure `pickKind`, `waveCount`, `waveKinds` and capacity calculations.
