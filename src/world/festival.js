@@ -1,14 +1,31 @@
 import * as THREE from "three";
+import { air, ambience } from "./atmosphere.js";
 
 const { cos, sin, PI } = Math;
 const tau = PI * 2;
 const cream = 0xfff3ce,
-  blue = 0x0099ae,
-  coral = 0xff462f,
+  blue = 0x2b8a94,
+  coral = 0xc9583c,
   gold = 0xffb21f,
   ink = 0x111834,
-  cyan = 0x13efff,
-  pink = 0xff207f;
+  cyan = 0x4fe6c8,
+  pink = 0x9a86ff;
+
+// Unlit paint would glow in the dark, so its tint follows the light on the sand.
+const courtPaint = new THREE.MeshBasicMaterial({
+  vertexColors: true,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  forceSinglePass: true,
+});
+export function updateCourtPaint() {
+  const { uSunLight, uMid } = air;
+  courtPaint.color
+    .copy(uSunLight.value)
+    .multiplyScalar(ambience.sun * 0.17)
+    .add(uMid.value);
+}
 
 // Painted sand, with soft baked contact shadows. A single translucent pass
 // drawn before the effects keeps sandgrain visible, even in the low tier.
@@ -36,16 +53,7 @@ function court(parent) {
     geo.setAttribute("position", new THREE.Float32BufferAttribute(xyz, 3));
     geo.setAttribute("color", new THREE.Uint8BufferAttribute(rgba, 4, true));
     geo.setIndex(indices);
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        forceSinglePass: true,
-      }),
-    );
+    const mesh = new THREE.Mesh(geo, courtPaint);
     mesh.name = "Court paint";
     mesh.renderOrder = -2;
     mesh.userData.excludeFromAO = true;
@@ -56,11 +64,11 @@ function court(parent) {
 
 function markings(quad, arena) {
   // A sunset cut through by three waves, stencilled in the running lane.
-  // The same silhouette comes back as a neon disc on the night stage.
+  // The same silhouette comes back in aurora colors on the Atoll.
   const z = -5.25;
   const night = arena === 2;
   const left = night ? cyan : blue,
-    right = night ? 0x9949ff : coral;
+    right = night ? 0x8f7bff : coral;
   function arc(color, alpha, radius, width, start, end, steps) {
     function p(a, r) {
       return [cos(a) * r, z + sin(a) * r];
@@ -292,20 +300,12 @@ function trim(art, quad, arena, solid, meters) {
       }
       stripe(0xecbd84, -0.32, 0.12, 0.1, 0.76, 0.54, 0.84, 0.004);
     } else if (arena === 0) {
-      // Diagonal racing livery on both sides of the rescue cross.
+      // Diagonal bands on both sides of the lamplighters' mark.
       const size = h - 0.48;
       for (const s of [-1, 1]) {
         const edge = (width - 0.31) * s;
         stripe(cream, edge, 0.25, s * 0.14, size, -0.48 * s, 0.92);
         stripe(gold, edge - 0.23 * s, 0.25, s * 0.12, size, -0.48 * s, 0.95);
-      }
-      if (end) {
-        stripe(color, -0.45, h * 0.5 - 0.29, 0.9, 0.58);
-        stripe(cream, -0.1, h * 0.5 - 0.26, 0.2, 0.52, 0, 1.1, 0.017);
-        stripe(cream, -0.27, h * 0.5 - 0.1, 0.54, 0.2, 0, 1.1, 0.017);
-      } else {
-        stripe(cream, -0.36, h * 0.5 - 0.104, 0.72, 0.208, 0, 1.06, 0.029);
-        stripe(cream, -0.104, h * 0.5 - 0.36, 0.208, 0.72, 0, 1.06, 0.029);
       }
       stripe(cream, -width, h - 0.17, 2 * width, 0.12, 0, 0.79);
       stripe(color, -width, 0.1, 2 * width, 0.07);

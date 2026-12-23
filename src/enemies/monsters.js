@@ -11,6 +11,7 @@ import {
 } from "../core/state.js";
 import { beep, noiseHit } from "../core/audio.js";
 import { spawnP } from "../vfx/particles.js";
+import { freeLight, unravel } from "../vfx/freed.js";
 import { feed } from "../ui/hud.js";
 import { hurtPlayer } from "../player/controller.js";
 import { inSea, bedY } from "../world/ocean.js";
@@ -123,12 +124,14 @@ function killEnemy(e, scored = true) {
     S.comboT = 2.2;
     const pts = e.def.score * Math.max(1, S.combo);
     S.score += pts;
-    feed(`${titleCase(e.def.name)} evaporated +${pts}`);
+    feed(`${titleCase(e.def.name)} freed +${pts}`);
   } else feed("Gusher burst");
   _v3.copy(e.pos);
   _v3.y += 0.8;
-  spawnP(_v3, 30, 0xffffff, 3.2, 0.9, 1, 3.5);
-  spawnP(_v3, 16, 0x38bdf8, 3, 0.7, -4, 3);
+  // The light it held goes home, and the rest drifts apart.
+  freeLight(_v3, e.def.body);
+  spawnP(_v3, 14, 0xffd08a, 1.7, 1.2, 1.1, 1.6);
+  if (!e.boss) unravel(e.kind, e.creature.body, e.def.body);
   beep(600, 0.18, "sine", 0.07, 500);
   noiseHit(0.3, 0.14, 1200);
   const sx = e.pos.x,
@@ -137,8 +140,8 @@ function killEnemy(e, scored = true) {
     breakUndertow(e);
     _v3.copy(e.pos);
     _v3.y += e.s;
-    spawnP(_v3, 110, 0xffd15c, 8, 1.35, -7, 6);
-    spawnP(_v3, 100, 0x64fff8, 6, 1.35, -6, 6);
+    spawnP(_v3, 90, 0xffd15c, 4.5, 2.1, 0.7, 2);
+    spawnP(_v3, 70, 0xb7a8ff, 3.6, 2.3, 0.9, 1.8);
     noiseHit(0.3, 0.18, 300);
     e.warning = "";
   }

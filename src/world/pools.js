@@ -3,6 +3,14 @@ import { rand, mat, box, sph } from "../core/utils.js";
 import { scene, sunPoolSpots } from "../core/state.js";
 import { mergeStaticChildren } from "./staticBatch.js";
 import { makeLabel } from "../vfx/labels.js";
+// Light that thins out with distance: additive vertex colors fading to black.
+function fade(geometry, strength) {
+  const p = geometry.attributes.position,
+    tones = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++)
+    tones.fill(strength(p.getX(i), p.getY(i)), i * 3, i * 3 + 3);
+  return geometry.setAttribute("color", new THREE.BufferAttribute(tones, 3));
+}
 const beaconAnims = []; // {mat,sprite,baseY,ring,phase}
 function addBeacon(
   parent,
@@ -14,12 +22,16 @@ function addBeacon(
     color,
     transparent: true,
     opacity: 0.12,
+    vertexColors: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
   });
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 0.55, h, 18, 1, true),
+    fade(
+      new THREE.CylinderGeometry(0.95, 0.5, h, 24, 8, true),
+      (_x, y) => 3.8 * Math.max(0, 0.5 - y / h) ** 2,
+    ),
     bm,
   );
   beam.position.set(x, h / 2, z);
@@ -51,11 +63,15 @@ function buildPool(x, z, accent) {
   g.position.set(x, 0, z);
   scene.add(g);
   const glow = new THREE.Mesh(
-    new THREE.CircleGeometry(2.35, 32),
+    fade(
+      new THREE.RingGeometry(0, 2.7, 40, 8),
+      (x, y) => 1.5 * Math.max(0, 1 - Math.hypot(x, y) / 2.7) ** 1.3,
+    ),
     new THREE.MeshBasicMaterial({
       color: 0xffd23a,
       transparent: true,
       opacity: 0.34,
+      vertexColors: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
@@ -64,11 +80,15 @@ function buildPool(x, z, accent) {
   glow.position.y = 0.04;
   g.add(glow);
   const core = new THREE.Mesh(
-    new THREE.CircleGeometry(1.45, 28),
+    fade(
+      new THREE.RingGeometry(0, 1.7, 36, 6),
+      (x, y) => 1.5 * Math.max(0, 1 - Math.hypot(x, y) / 1.7) ** 1.4,
+    ),
     new THREE.MeshBasicMaterial({
       color: 0xfff2a8,
       transparent: true,
       opacity: 0.5,
+      vertexColors: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     }),
