@@ -1,6 +1,6 @@
-# Rene Shooter
+# Renae: Carry the Sun
 
-![Rene and the water monsters at Sunbreak Bay](assets/og-art2.jpg)
+![Sunbreak Bay at midday](assets/og-renae.jpg)
 
 [Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
@@ -48,7 +48,7 @@ Chain five kills within the combo window to start **Overdrive**. Both blasters f
 
 On touchscreens, steer with the left stick and drag on the right to look. Drag the fire button to aim while shooting. Tap the weapon slots and power icons directly. Sound and music have separate controls on the menu and pause screen.
 
-Follow the gold radar circles to moving sun pools. Kills restore solar charge. Release the trigger to recharge faster on land. A short swim heals you, but drains charge and risks a rip current. Red dots mark enemies and mint squares mark pickups.
+Follow the gold radar circles to moving sun pools. Kills restore solar charge. Release the trigger to recharge faster on land. A short swim heals you and drains charge, then the tide carries you back to shore. Red dots mark enemies and mint squares mark pickups.
 
 ## Run locally
 
@@ -86,7 +86,7 @@ The 33 cases include directional warnings, Reversal, Overdrive, trophy persisten
 In [src/config](src/config), choose the module for the value you need.
 
 - `session.js` holds HP and charge caps and the title and new-run defaults.
-- `player.js` sets radius, ocean grace, rip current, movement, jumping, gravity and regeneration. `src/core/state.js` re-exports `OCEAN_GRACE` and `PLAYER_R`.
+- `player.js` sets radius, ocean grace, the returning tide, movement, jumping, gravity and regeneration. `src/core/state.js` re-exports `OCEAN_GRACE` and `PLAYER_R`.
 - `weapons.js` holds IDs, cadence, costs, damage, spread and projectile values including water jets.
 - `arcade.js` and `skyRush.js` set Sunfall charge, ghost limits, routes and medal times. `powers.js` controls Nova, Stasis and Surge.
 - `waves.js` sets arenas, difficulty, lineups, Endless rotation, stagger, clear delay, rewards and banner text (`WAVE_SUBS`).

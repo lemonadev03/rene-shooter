@@ -13,13 +13,10 @@ import {
   PLAYER_R,
   PLAYER_HEIGHT,
   OCEAN_GRACE,
+  OCEAN_RETURN_SPEED,
   OCEAN_HEAL_RATE,
   OCEAN_WARNING_TIME,
   OCEAN_RECOVERY_RATE,
-  OCEAN_DRAIN_BASE,
-  OCEAN_DRAIN_RAMP,
-  OCEAN_DRAIN_MAX,
-  OCEAN_SHAKE,
   BOUNDS_MIN_X,
   BOUNDS_MAX_X,
   BOUNDS_MIN_Z,
@@ -65,7 +62,7 @@ import { updateBalls } from "../world/beach.js";
 import { inSea } from "../world/ocean.js";
 import { spawnP } from "../vfx/particles.js";
 import { beep, stepSound } from "../core/audio.js";
-import { EL, feed } from "../ui/hud.js";
+import { EL } from "../ui/hud.js";
 import { emit } from "../core/events.js";
 const _v3 = new THREE.Vector3();
 const wish = new THREE.Vector3();
@@ -278,10 +275,16 @@ export function updatePlayer(dt) {
   const dashDt = Math.min(dt, player.dashTime);
   player.dashTime -= dashDt;
   player.dashCd = Math.max(0, player.dashCd - dt);
+  const tide =
+    player.oceanTime > OCEAN_GRACE &&
+    body.floor === 0 &&
+    inSea(player.pos.x, player.pos.z)
+      ? OCEAN_RETURN_SPEED * dt
+      : 0;
   movePlayer(
     dt,
     dashVelocity.x * dashDt + player.vel.x * (dt - dashDt),
-    dashVelocity.z * dashDt + player.vel.z * (dt - dashDt),
+    dashVelocity.z * dashDt + player.vel.z * (dt - dashDt) - tide,
   );
   updateBalls(dt);
   player.speedNow = Math.hypot(player.vel.x, player.vel.z);
@@ -299,7 +302,7 @@ export function updatePlayer(dt) {
 }
 export function updateSurvival(dt) {
   // solar charge (S.water = charge %): sun pools charge fast, plain beach sun trickles, saltwater shorts the gun out
-  // Keep the rip current while hopping over open water, but not atop a deck.
+  // Keep counting the swim while hopping over open water, but not atop a deck.
   const inOcean = body.floor === 0 && inSea(player.pos.x, player.pos.z);
   let spot;
   for (const s of sunPoolSpots) {
@@ -339,51 +342,20 @@ export function updateSurvival(dt) {
   if (spot && input.keys.KeyR && Math.random() < 0.3)
     beep(rand(700, 1100), 0.05, "sine", 0.02);
   EL.hint.classList.toggle("show", !S.overdrive && S.water < LOW_CHARGE_HINT);
-  // 🌊 the sea heals for a short dip, then a rip current drains HP harder the longer you stay
+  // 🌊 the sea heals for a short dip, then the tide carries you back to the sand. It never hurts.
   if (inOcean) player.oceanTime += dt;
   else
     player.oceanTime = Math.max(0, player.oceanTime - dt * OCEAN_RECOVERY_RATE);
   const over = player.oceanTime - OCEAN_GRACE;
-  if (player.oceanTime > OCEAN_WARNING_TIME) {
+  if (inOcean && player.oceanTime > OCEAN_WARNING_TIME) {
     EL.ocean.classList.remove("hidden");
-    EL.ocean.classList.toggle("draining", over > 0);
-    EL.ocean.textContent = !inOcean
-      ? "Back on shore. The current is easing."
-      : over > 0
-        ? "Rip current. Get back to shore."
-        : `Healing. Rip current in ${Math.max(0, -over).toFixed(1)} s`;
-  } else {
-    EL.ocean.classList.add("hidden");
-    EL.ocean.classList.remove("draining");
-  }
-  EL.cold.style.boxShadow = `inset 0 0 130px 45px rgba(14,116,233,${clamp((player.oceanTime - 1.5) / 5, 0, 0.55)})`;
+    EL.ocean.textContent =
+      over > 0
+        ? "The tide is carrying you back to shore"
+        : `Healing for ${Math.max(0, -over).toFixed(1)} s`;
+  } else EL.ocean.classList.add("hidden");
   if (inOcean && over <= 0 && S.mode === "play" && S.hp < MAX_HP)
     S.hp = Math.min(MAX_HP, S.hp + OCEAN_HEAL_RATE * dt);
-  if (inOcean && over > 0 && S.mode === "play") {
-    const drain = Math.min(
-      OCEAN_DRAIN_MAX,
-      OCEAN_DRAIN_BASE + over * OCEAN_DRAIN_RAMP,
-    );
-    S.hp -= drain * dt;
-    player.hurtCd = Math.max(player.hurtCd, 0);
-    S.shake = Math.max(S.shake, OCEAN_SHAKE);
-    if (Math.random() < 0.3) {
-      _v3.set(
-        player.pos.x + rand(-0.6, 0.6),
-        0.35,
-        player.pos.z + rand(-0.6, 0.6),
-      );
-      spawnP(_v3, 2, 0xbae6fd, 1.6, 0.5, -3, 2.2);
-    }
-    if (Math.random() < 0.04) beep(rand(180, 260), 0.12, "sine", 0.035, -60);
-    if (S.hp <= 0) {
-      S.hp = 0;
-      feed("Rene was pulled under by the rip current");
-      lifecycle.gameOver(false);
-      $("endSub").textContent =
-        "The rip current pulled Rene under. Fight from the sand and recharge in the sun pools.";
-    }
-  }
   // slow hp regen after no hurt
   player.hurtCd -= dt;
   if (player.hurtCd < -HP_REGEN_DELAY && S.hp < MAX_HP)

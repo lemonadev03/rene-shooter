@@ -14,6 +14,7 @@
     "e2e": "node scripts/e2e.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/*.test.mjs\"",
+    "art": "node scripts/art.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "e2e:timings": "node scripts/e2e-timings.mjs"

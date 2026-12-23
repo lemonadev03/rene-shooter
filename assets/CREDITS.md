@@ -49,4 +49,4 @@ Audio (`assets/audio/`, trimmed mono Opus/AAC excerpts, loudness-normalized; som
 
 ## Mode selector
 
-The Campaign, Sky Rush and Boss duel illustrations in `menu-bay.webp`, `menu-rush.webp` and `menu-duel.webp` were generated with OpenAI image generation for this game using the existing Rene artwork as a reference. The lettering is original SVG artwork. Menu controls and trophy silhouettes use [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, fill style, under the [MIT license](PHOSPHOR-LICENSE.txt).
+The Campaign, Sky Rush and Boss duel pictures in `menu-bay.webp`, `menu-rush.webp` and `menu-duel.webp` are captures of the game. The lettering is original SVG artwork. Menu controls and trophy silhouettes use [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, fill style, under the [MIT license](PHOSPHOR-LICENSE.txt).

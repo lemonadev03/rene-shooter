@@ -151,10 +151,10 @@ function gameOver(won) {
   resetInput();
   document.exitPointerLock?.();
   $("endless").classList.toggle("hidden", !won);
-  $("endTitle").textContent = won ? "BEACH SAVED" : "WIPED OUT";
+  $("endTitle").textContent = won ? "BEACH SAVED" : "NOT YET";
   $("endSub").textContent = won
     ? "Keep your upgrades and score in Endless."
-    : "The water monsters took the beach.";
+    : "The light is still yours. Go again.";
   renderEndStats();
   showResult(won);
   finishTrophies(won);
