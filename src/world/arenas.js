@@ -4,6 +4,7 @@ import { ARENAS } from "../config/waves.js";
 import { addBox } from "../core/collision.js";
 import { colliders } from "../core/state.js";
 import { mergeStaticChildren } from "./staticBatch.js";
+import { air } from "./atmosphere.js";
 
 // Bake the paint into the vertices. Trim, planks, doors, etc. can then draw
 // together, independently of how many different colours an arena uses.
@@ -15,17 +16,21 @@ const neon = new THREE.MeshBasicMaterial({
   vertexColors: true,
   color: new THREE.Color(3.6, 3.6, 3.6),
 });
+/** Painted lamps burn brighter as the sky darkens. */
+export function updateArenaLamps() {
+  neon.color.setScalar(1.5 + 2.1 * air.uLamp.value);
+}
 const cube = new THREE.BoxGeometry();
 const drum = new THREE.CylinderGeometry(1, 1, 1, 12);
 const taper = new THREE.CylinderGeometry(0.82, 1, 1, 16);
 const ring = new THREE.TorusGeometry(1, 0.012, 5, 64);
-const red = 0xf34134,
+const red = 0xc4553c,
   cream = 0xfff1cd,
   ink = 0x172b43,
-  teal = 0x039fba;
-const cyan = 0x23f8ff,
-  pink = 0xff2586,
-  gold = 0xffb22b;
+  teal = 0x2c8f98;
+const cyan = 0x4fe6c8,
+  pink = 0x9a86ff,
+  gold = 0xffb547;
 
 // Geometry is immutable until mergeStaticChildren bakes its own copy.
 const templates = new Map();
@@ -69,24 +74,26 @@ function frame(group, x, y, z, yaw = 0, shadow = false) {
 }
 
 function resort(group) {
-  // Striped beacon on a rocky islet, visible even from the waterline.
-  const island = frame(group, -20, 0, 67);
-  for (let i = 0; i < 14; i++) {
+  // The keepers' lighthouse, on a small isle of its own.
+  const island = frame(group, -29, 6, 70);
+  for (let i = 0; i < 13; i++) {
     const angle = i * 2.4;
-    const r = 3 + Math.sin(i) * 1.3;
+    const r = 2.2 + Math.sin(i) * 0.8;
+    const out = 1 - i / 15;
     island
       .piece(
         taper,
-        i % 2 ? 0x526071 : 0x687984,
-        Math.cos(angle) * i,
-        0,
-        Math.sin(angle) * i * 0.55,
-        r,
+        i % 2 ? 0x6d6468 : 0x857a78,
+        Math.cos(angle) * 5.4 * out,
+        1.4 - i * 0.92,
+        Math.sin(angle) * 4.2 * out,
+        r * (1.35 - i * 0.055),
         r * 1.5,
-        r,
+        r * (1.35 - i * 0.055),
       )
-      .rotateZ(Math.cos(angle) * 0.4);
+      .rotateZ(Math.cos(angle) * 0.3);
   }
+  island.barrel(0x6f9a50, 0, 2.5, 0, 6.2, 0.7);
   island.barrel(ink, 0, 3, 0, 3.8, 1.2);
   for (let i = 0; i < 4; i++) {
     const r = 3.1 * 0.82 ** i;
@@ -126,9 +133,22 @@ function resort(group) {
     for (const s of [-1, 1]) {
       for (const i of [-1, 1])
         block(cream, i * 1.8, h / 2, s * 1.45, 0.095, h - 0.14, 0.13);
-      // Rescue crosses on both faces.
-      block(cream, 0, h / 2, s * 1.465, 0.72, 0.22, 0.12);
-      block(cream, 0, h / 2, s * 1.465, 0.22, 0.72, 0.12);
+      // The lamplighters' mark: a lit lamp in a ring of rays.
+      block(gold, 0, h / 2, s * 1.47, 0.34, 0.34, 0.1, true).rotateZ(
+        Math.PI / 4,
+      );
+      for (let k = 0; k < 8; k++) {
+        const a = (k * Math.PI) / 4;
+        block(
+          cream,
+          Math.cos(a) * 0.43,
+          h / 2 + Math.sin(a) * 0.43,
+          s * 1.465,
+          0.17,
+          0.055,
+          0.1,
+        ).rotateZ(a);
+      }
       block(cream, s * 1.95, h / 2, 0, 0.08, 0.14, d - 0.08);
     }
   }
@@ -207,7 +227,7 @@ function atoll(group) {
   // An offshore wheel rotates as one batched object. Round capsules have no
   // privileged up direction and need no individual transforms or draw calls.
   const wheel = new THREE.Group();
-  wheel.position.set(-27, 17, 61);
+  wheel.position.set(-31, 21, 66);
   const rim = frame(wheel, 0, 0, 0);
   for (const [r, color] of [
     [14, pink],
@@ -230,7 +250,7 @@ function atoll(group) {
   }
   mergeStaticChildren(wheel);
   group.add(wheel);
-  const base = frame(group, -27, 0, 61);
+  const base = frame(group, -31, 4, 66);
   base.block(ink, 0, 0.2, 0, 24, 2.6, 6);
   base.block(pink, 0, 1, 0, 24, 0.23, 6.1, true);
   for (const sign of [-1, 1]) {

@@ -2,10 +2,18 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, rand, V3, mat, box, cyl, sph } from "../core/utils.js";
 import { scene, balls, player, PLAYER_R, colliders } from "../core/state.js";
-import { buildArenas } from "./arenas.js";
+import { buildArenas, updateArenaLamps } from "./arenas.js";
+import { updateCourtPaint } from "./festival.js";
+import { initLanterns } from "./lanterns.js";
 import { resetPools } from "./pools.js";
 import { setLighting } from "./sky.js";
-import { seaZ, bedY, setOceanPalette } from "./ocean.js";
+import {
+  seaZ,
+  bedY,
+  setOceanPalette,
+  ISLE_HALF_WIDTH,
+  ISLE_BACK,
+} from "./ocean.js";
 import {
   addCircle,
   addSeg,
@@ -84,40 +92,30 @@ function parasol(color) {
 export function initBeach() {
   const surfaces = createBeachMaterials();
   initScatter();
-  // shoreline: gently wobbly, and the seabed is a real slope that dips under the water. Mirrored in the water shader.
-  // dry sand (flat) up to z=9, then the sloped shore/seabed mesh takes over
+  // The isle's edge wobbles gently and the ground slopes away under the clouds.
+  // Dry sand is flat up to z=9, then the sloped shore mesh takes over. Both end
+  // just past the point where the cloud sea turns opaque.
+  const width = 2 * ISLE_HALF_WIDTH;
   const sand = new THREE.Mesh(
-    new THREE.PlaneGeometry(340, 70, 170, 1),
+    new THREE.PlaneGeometry(width, 9 - ISLE_BACK, 66, 1),
     surfaces.sand,
   );
   sand.rotation.x = -Math.PI / 2;
-  sand.position.set(0, 0, -26);
+  sand.position.set(0, 0, (9 + ISLE_BACK) / 2);
   sand.receiveShadow = true;
   scene.add(sand);
   {
-    const bedMesh = (Z0, Z1, NX, NZ, material, tinted) => {
-      const geo = new THREE.PlaneGeometry(340, Z1 - Z0, NX, NZ);
-      geo.rotateX(-Math.PI / 2);
-      geo.translate(0, 0, (Z0 + Z1) / 2);
-      const pa = geo.attributes.position;
-      for (let i = 0; i < pa.count; i++)
-        pa.setY(i, bedY(pa.getX(i), pa.getZ(i)));
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, material);
-      m.receiveShadow = tinted;
-      scene.add(m);
-      return m;
-    };
-    bedMesh(9, 26, 170, 34, surfaces.sand, true);
-    bedMesh(
-      26,
-      122,
-      40,
-      22,
-      new THREE.MeshBasicMaterial({ color: 0x8fae9c }),
-      false,
-    );
-  } // Beyond z=26, nearly opaque deep water hides the bed's surface detail.
+    const geo = new THREE.PlaneGeometry(width, 17, 66, 34);
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, 0, 17.5);
+    const pa = geo.attributes.position;
+    for (let i = 0; i < pa.count; i++)
+      pa.setY(i, bedY(pa.getX(i), pa.getZ(i)));
+    geo.computeVertexNormals();
+    const slope = new THREE.Mesh(geo, surfaces.sand);
+    slope.receiveShadow = true;
+    scene.add(slope);
+  }
   // The same world-space sand covers low dunes; scanned plants live in scatter.js.
   for (let i = 0; i < 9; i++) {
     const d = sph(
@@ -132,8 +130,24 @@ export function initBeach() {
     d.receiveShadow = true;
     scene.add(d);
   }
-  // geyser vents on the shore — where the water monsters bubble up from
-  bonfireFlames = []; // animated geyser jets
+  // Signal fires along the shore, where the creatures climb out of the clouds.
+  bonfireFlames = [];
+  const ember = new THREE.MeshStandardMaterial({
+    color: 0x3a1a0c,
+    roughness: 0.9,
+    emissive: 0xff5a16,
+    emissiveIntensity: 1.5,
+  });
+  const fire = [0xff7a22, 0xffc25a].map(
+    (tint, i) =>
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(tint).multiplyScalar(i ? 3.4 : 2.2),
+        transparent: true,
+        opacity: i ? 0.8 : 0.62,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }),
+  );
   function bonfire(x, z) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
@@ -142,60 +156,34 @@ export function initBeach() {
       const a = (i / 8) * Math.PI * 2;
       const s = new THREE.Mesh(
         new THREE.DodecahedronGeometry(0.28),
-        mat(0x8d99ae, 0.9),
+        mat(0x6f6a72, 0.9),
       );
       s.position.set(Math.cos(a) * 1.05, 0.14, Math.sin(a) * 1.05);
       s.castShadow = true;
       g.add(s);
     }
-    const pool = new THREE.Mesh(
-      new THREE.CircleGeometry(0.95, 22),
-      new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        roughness: 0.15,
-        transparent: true,
-        opacity: 0.92,
-        emissive: 0x0369a1,
-        emissiveIntensity: 0.4,
-      }),
-    );
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.y = 0.06;
-    g.add(pool);
-    const fm = [
-      new THREE.MeshStandardMaterial({
-        color: 0x7dd3fc,
-        emissive: 0x38bdf8,
-        emissiveIntensity: 0.9,
-        roughness: 0.2,
-        transparent: true,
-        opacity: 0.75,
-      }),
-      new THREE.MeshStandardMaterial({
-        color: 0xe0f2fe,
-        emissive: 0x7dd3fc,
-        emissiveIntensity: 0.8,
-        roughness: 0.2,
-        transparent: true,
-        opacity: 0.65,
-      }),
-    ];
+    const bed = new THREE.Mesh(new THREE.CircleGeometry(0.95, 22), ember);
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.y = 0.06;
+    g.add(bed);
     const flames = [];
     for (let i = 0; i < 3; i++) {
       const f = new THREE.Mesh(
         new THREE.ConeGeometry(0.22, rand(1.1, 1.6), 8),
-        fm[i % 2],
+        fire[i % 2],
       );
       f.position.set(rand(-0.25, 0.25), 0.8, rand(-0.25, 0.25));
+      f.userData.excludeFromAO = true;
       g.add(f);
       flames.push(f);
       bonfireFlames.push({ f, ph: rand(0, 6) });
     }
-    addCircle(x, z, 1.25, 0.55); // ring of rocks around the vent
-    mergeStaticChildren(g, [pool, ...flames]);
+    addCircle(x, z, 1.25, 0.55); // ring of rocks around the fire
+    mergeStaticChildren(g, [bed, ...flames]);
   }
   [-36, -18, -2, 18, 36].forEach((x) => bonfire(x, 11.5));
-  // wooden pier reaching into the sea (east side): one continuous deck on stilts, so you can walk underneath it between the posts
+  initLanterns();
+  // wooden pier reaching out over the clouds (east side): one continuous deck on stilts, so you can walk underneath it between the posts
 
   {
     const g = new THREE.Group();
@@ -234,7 +222,7 @@ export function initBeach() {
           ),
         );
         addCircle(PIER.x + px, PIER.z - 12 + i * 3, 0.2, 2.4);
-      }); // posts run down into the seabed
+      }); // posts run down into the clouds
     const sub = merge(under);
     g.add(sub, merge(rails));
     addBox(
@@ -450,6 +438,8 @@ export function updateBeach(_dt, t) {
   updateSandQuality();
   updateScatterQuality();
   updatePalms(t);
+  updateArenaLamps();
+  updateCourtPaint();
   bonfireFlames.forEach((o) => {
     const sc = 1 + Math.sin(t * 11 + o.ph) * 0.22;
     o.f.scale.set(sc, sc * (1 + Math.sin(t * 13 + o.ph) * 0.18), sc);
