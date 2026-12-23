@@ -6,7 +6,7 @@ import { COOLDOWNS, NOVA_DURATION } from "../config/powers.js";
 import { SUN_DAMAGE } from "../config/arcade.js";
 import { HARD_LANDING_VY } from "../config/player.js";
 
-// Water sheets, streaks and foam all share a single draw. The geometry always
+// Petals of light, streaks and sparks all share a single draw. The geometry always
 // uses quads so the index buffer never changes. Only send the live prefix.
 // Maximum 7 × 204 crown quads, 9 × 19 contacts and 2 × 36 ripples.
 const capacity = 2048;
@@ -42,19 +42,19 @@ const mesh = new THREE.Mesh(
     toneMapped: false,
   }),
 );
-mesh.name = "Breaker spray";
+mesh.name = "Breaker light";
 mesh.frustumCulled = false;
 mesh.userData.excludeFromAO = true;
 mesh.renderOrder = 3;
 
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const tau = Math.PI * 2;
-const white = [3.4, 4.4, 5.6];
+const white = [4.6, 3.8, 2.6];
 // Rich shadow, translucent midtone, illuminated lip in linear HDR.
-const sea = [
-  [0.004, 0.065, 0.36],
-  [0.005, 0.82, 1.56],
-  [0.4, 3.6, 4.7],
+const dusk = [
+  [0.05, 0.025, 0.32],
+  [0.42, 0.4, 1.75],
+  [2.7, 2.1, 1.7],
 ];
 const solar = [
   [0.98, 0.035, 0.012],
@@ -82,7 +82,7 @@ function pool(n) {
     pos: new THREE.Vector3(),
     seed: 0,
     size: 1,
-    tint: sea,
+    tint: dusk,
     life: 0,
     age: 0,
   }));
@@ -121,7 +121,7 @@ function hitColor(dmg) {
   if (dmg >= SUN_DAMAGE) return solar;
   if (state.powers.surge > COOLDOWNS.surge - 0.06) return storm;
   if (state.powers.nova > COOLDOWNS.nova - NOVA_DURATION - 0.01) return solar;
-  return state.stasis > 0 ? frost : sea;
+  return state.stasis > 0 ? frost : dusk;
 }
 
 export function initBreakers() {
@@ -136,7 +136,7 @@ export function initBreakers() {
     if (killed) {
       const size = enemy.boss ? 3.5 : clamp(enemy.s ?? 1, 0.93, 1.5);
       emitInto(crowns, enemy.pos ?? pos, size, tint, enemy.boss ? 1.12 : 0.78);
-    } else if (state.time - lastContact >= 0.075 || tint !== sea) {
+    } else if (state.time - lastContact >= 0.075 || tint !== dusk) {
       lastContact = state.time;
       // Keep a point-blank hit from clipping through the player's face.
       const distance = camera.position.distanceTo(pos);
@@ -147,12 +147,12 @@ export function initBreakers() {
   on("land", ({ speed }) => {
     if (state.mode !== "play" || reduce.matches || speed > HARD_LANDING_VY)
       return;
-    const tint = state.game === "rush" || player.oceanTime > 0 ? sea : sand;
+    const tint = state.game === "rush" || player.oceanTime > 0 ? dusk : sand;
     emitInto(ripples, player.pos, clamp(-speed * 0.25, 2.55, 4.9), tint, 0.38);
   });
   on("jump", ({ double }) => {
     if (double && state.mode === "play" && !reduce.matches)
-      emitInto(ripples, player.pos, 3.7, player.jumps > 2 ? solar : sea, 0.47);
+      emitInto(ripples, player.pos, 3.7, player.jumps > 2 ? solar : dusk, 0.47);
   });
 }
 
@@ -182,7 +182,7 @@ function vertex(x, y, z, color, alpha) {
 }
 
 // A three-level radial sheet. Each plume curls away from the impact and
-// collapses under gravity, with white foam surviving past the thin wall.
+// collapses under gravity, with a bright edge surviving past the thin wall.
 function crown(s, t) {
   const { size, seed, pos, tint } = s;
   const baseY = Math.max(0.05, pos.y + 0.055);
@@ -241,7 +241,7 @@ function crown(s, t) {
     const phase = a + seed + 0.23 * reach;
     const dx = Math.cos(phase),
       dz = Math.sin(phase);
-    // Each stream breaks into a tear of water at its ballistic apex.
+    // Each stream breaks into a falling spark at its ballistic apex.
     const reachX = dx * size * (1.65 + 0.4 * speed);
     const reachZ = dz * size * (1.65 + 0.4 * speed);
     const life = Math.min(1, t * (1.02 + 0.16 * Math.cos(a + seed)));

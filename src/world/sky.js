@@ -95,13 +95,19 @@ void main(){
     float shade=1.-smoothstep(1.,1.05,length(q-away));
     float a=atan(q.y,q.x);
     float streak=texture2D(uNoise,vec2(a*.4775,uAirTime*.004)).g*.6+texture2D(uNoise,vec2(a*1.2732,.4-uAirTime*.006)).g*.4;
-    float crown=exp(-(r-1.)*2.6)*.95+exp(-(r-1.)*.62)*(.03+.5*pow(streak,3.2));
+    float out1=max(r-1.,0.);
+    float crown=exp(-out1*2.6)*.95+exp(-out1*.62)*(.03+.5*pow(streak,3.2));
+    // Once part of the sun is free, only that side keeps its crown.
+    float freed=smoothstep(.04,.34,uDay);
+    crown*=mix(1.,smoothstep(-.2,1.1,dot(q,-normalize(away+vec2(1.e-4)))),freed);
     float night=1.-.88*smoothstep(.15,.9,uDay);
-    col+=uGlow*crown*step(.98,r)*night*1.25;
+    vec3 behind=col+uGlow*crown*night*1.25;
+    col=mix(col,behind,step(.98,r));
     vec3 face=uGlow*4.2+vec3(2.6)*uDay;
     face*=.86+.14*sqrt(max(0.,1.-r*r));
-    vec3 hollow=uZenith*.35+uGlow*.012;
-    col=mix(col,mix(face,hollow,shade),disc);
+    // The bite in a half-freed sun shows the sky behind it.
+    vec3 hollow=mix(uZenith*.35+uGlow*.012,behind,freed);
+    col=mix(col,mix(face,max(hollow,vec3(0.)),shade),disc);
   }
   // Break up banding in the darkest gradients.
   col*=1.+(texture2D(uNoise,gl_FragCoord.xy*(1./256.)).a-.5)*.035;
