@@ -434,6 +434,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
 #card,#closing{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12em;padding:0 20px;text-align:center;color:var(--cream);font:400 clamp(38px,6vw,88px)/1.12 var(--f-display);background:radial-gradient(ellipse 60% 44%,#0f0c2694,transparent);text-shadow:0 2px 30px #0f0c26b0;pointer-events:none}
 /* The end is morning, so its type is dark on light */
 #closing{font-size:clamp(34px,5vw,72px);text-wrap:balance;color:#1b1738;background:radial-gradient(ellipse 62% 40%,#fff6e4b8,#fff6e400);text-shadow:0 0 22px #fff6e4}
+@media(min-aspect-ratio:6/5){#closing{padding-right:25vw}}
 #credits{position:absolute;inset:var(--bar) 0;overflow:hidden;cursor:default;background:#fff4e0ba;color:#1b1738}
 #credits.still{overflow:auto}
 #roll{width:min(560px,calc(100vw - 40px));margin:0 auto;padding:8vh 0;will-change:transform;font:500 18px/1.5 var(--f-text)}
