@@ -16,6 +16,7 @@ import {
   COUNTER_RADIUS,
   COUNTER_TRAVEL,
 } from "../config/breaker.js";
+import { reducedMotion as reduced } from "../core/settings.js";
 
 export const breaker = {
   active: 0,
@@ -27,7 +28,6 @@ export const breaker = {
 
 const tau = 2 * Math.PI;
 const guardSegments = 144;
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const targets = [];
 const origin = new THREE.Vector3();
 const impact = new THREE.Vector3();

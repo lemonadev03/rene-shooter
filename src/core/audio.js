@@ -12,10 +12,12 @@ import { on } from "./events.js";
 let AC = null;
 let master = null;
 let muted = false;
-export function setMuted(value) {
-  muted = value;
-  if (master)
-    master.gain.setTargetAtTime(muted ? 0 : 0.9, AC.currentTime, 0.012);
+let volume = 1;
+/** Volume of everything, 0 to 1. */
+export function setMasterVolume(value) {
+  volume = value;
+  muted = value <= 0;
+  if (master) master.gain.setTargetAtTime(0.9 * volume, AC.currentTime, 0.012);
 }
 let sfxBus = null;
 let ambBus = null;
@@ -165,8 +167,15 @@ const GATE_STEPS = [0, 2, 5, 7, 10, 12];
 let dice = 48271;
 const chance = () => (dice = Math.imul(dice, 48271) & 0x7fffffff) / 0x7fffffff;
 
-export function setMusicEnabled(value) {
-  musicEnabled = value;
+let musicVolume = 1;
+let musicOut = null;
+let musicHall = null;
+/** Volume of the score and its share of the room, 0 to 1. */
+export function setMusicVolume(value) {
+  musicVolume = value;
+  musicEnabled = value > 0;
+  for (const bus of [musicOut, musicHall])
+    bus?.gain.setTargetAtTime(value, AC.currentTime, 0.03);
   conduct();
 }
 export function playCue(name, gateIndex = 0) {
@@ -399,7 +408,7 @@ function ensureGraph() {
   const a = createContext();
   if (!master) {
     ({ master, sfxBus, ambBus, hall } = buildMixer(a));
-    if (muted) master.gain.value = 0;
+    master.gain.value = 0.9 * volume;
   }
   return a;
 }
@@ -533,7 +542,12 @@ function filePiece(piece) {
   // The room comes last of what the title needs, so the music can begin.
   if (piece.kind === "room") {
     hall.buffer = buffer;
-    score = createScore(AC, master, { zones, hall });
+    musicOut = AC.createGain();
+    musicHall = AC.createGain();
+    musicOut.gain.value = musicHall.gain.value = musicVolume;
+    musicOut.connect(master);
+    musicHall.connect(hall);
+    score = createScore(AC, musicOut, { zones, hall: musicHall });
     setInterval(conduct, 120);
     conduct();
   }

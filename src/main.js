@@ -19,6 +19,7 @@ import {
   loadingStage,
 } from "./core/assets.js";
 import { quality } from "./core/quality.js";
+import { initGamepad, updateGamepad } from "./core/gamepad.js";
 import {
   initInput,
   applyLookInput,
@@ -415,6 +416,7 @@ initHitmarker();
 initStory();
 initTitle();
 lifecycle.gameOver = gameOver;
+initGamepad();
 initInput({
   tryJump,
   tryDash: () => {
@@ -525,6 +527,7 @@ function animate(now) {
   try {
     const dt = Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
+    if (!document.hidden) updateGamepad(dt);
     // Preserve the exact paused frame behind the menu.
     if (state.mode === "pause" || document.hidden) return;
     if (state.mode === "title") {

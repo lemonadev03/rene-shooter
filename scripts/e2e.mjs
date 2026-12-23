@@ -2129,12 +2129,177 @@ const printTable = () => {
   }
 };
 
+// A controller and the Settings panel, through a stand-in for navigator.getGamepads.
+const desktopControls = (browser) =>
+  withDesktopPage(browser, async (page) => {
+    const group = "desktop";
+    await page.evaluate(() => {
+      const pad = {
+        connected: true,
+        mapping: "standard",
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({
+          pressed: false,
+          value: 0,
+        })),
+      };
+      window.__pad = pad;
+      navigator.getGamepads = () => [pad];
+    });
+    const tap = async (n) => {
+      for (const down of [true, false]) {
+        await page.evaluate(
+          ([n, down]) =>
+            (window.__pad.buttons[n] = { pressed: down, value: +down }),
+          [n, down],
+        );
+        await page.evaluate(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(done)),
+            ),
+        );
+      }
+    };
+    const axes = (...values) =>
+      page.evaluate((values) => (window.__pad.axes = values), values);
+
+    await runCase(group, "settings change play and are kept", async () => {
+      await page.locator("#title .settingsBtn").click();
+      await page.locator("#set-look").fill("200");
+      await page.locator("#set-music").fill("0");
+      await page.locator("#set-invert").check();
+      await page.locator("#set-calm").check();
+      await page.locator("#options-menu .primary").click();
+      const result = await page.evaluate(async () => {
+        const load = (path) => import(new URL(path, location.href).href);
+        const { input, look } = await load("src/core/state.js");
+        const { applyLookInput, LOOK_SENSITIVITY } =
+          await load("src/core/input.js");
+        const { reducedMotion } = await load("src/core/settings.js");
+        const before = { ...look };
+        input.lookX = input.lookY = 10;
+        applyLookInput(0);
+        const turned = [
+          (before.yaw - look.yaw) / LOOK_SENSITIVITY,
+          (look.pitch - before.pitch) / LOOK_SENSITIVITY,
+        ].map((n) => Math.round(n * 1000) / 1000);
+        Object.assign(look, before);
+        return {
+          turned,
+          calm: reducedMotion.matches,
+          saved: JSON.parse(localStorage.getItem("renae.settings")),
+        };
+      });
+      assert.deepEqual(result, {
+        turned: [20, 20],
+        calm: true,
+        saved: { look: 2, sound: 1, music: 0, invert: true, calm: true },
+      });
+      await page.evaluate(async () => {
+        const { changeSettings } = await import(
+          new URL("src/core/settings.js", location.href).href
+        );
+        changeSettings({ look: 1, music: 1, invert: false, calm: false });
+      });
+    });
+
+    await runCase(group, "a controller starts, plays and pauses", async () => {
+      await tap(0); // Lands on Play.
+      assert.equal(
+        await page.evaluate(() => document.activeElement.id),
+        "playBtn",
+      );
+      await tap(0);
+      await page.waitForFunction(() => window.__game.state.mode === "scene");
+      await tap(3); // Skip.
+      await page.waitForFunction(
+        () => window.__game.state.mode === "play",
+        null,
+        {
+          timeout: 20000,
+        },
+      );
+      await page.evaluate(() => window.__e2e.fixture());
+      const read = () =>
+        page.evaluate(() => {
+          const { player, state } = window.__game;
+          const { look } = window.__e2e.core;
+          return {
+            x: player.pos.x,
+            z: player.pos.z,
+            yaw: look.yaw,
+            jumps: player.jumps,
+            weapon: state.weapon,
+            water: state.water,
+            aiming: player.aiming,
+          };
+        });
+      const start = await read();
+      await axes(0, -1, 0, 0);
+      await waitGameTime(page, 0.6);
+      const walked = await read();
+      assert.ok(
+        Math.hypot(walked.x - start.x, walked.z - start.z) > 1.5,
+        "the left stick did not move Renae",
+      );
+      await axes(0, 0, 0.1, 0);
+      await waitGameTime(page, 0.2);
+      assert.equal((await read()).yaw, walked.yaw, "the dead zone turned");
+      await axes(0, 0, 1, 0);
+      await waitGameTime(page, 0.3);
+      assert.ok(
+        (await read()).yaw < walked.yaw - 0.3,
+        "the right stick did not turn",
+      );
+      await axes(0, 0, 0, 0);
+      await tap(3);
+      assert.equal((await read()).weapon, 2, "Y did not switch");
+      await tap(3);
+      await page.evaluate(() => {
+        window.__game.state.water = 100;
+        window.__pad.buttons[6] = window.__pad.buttons[7] = {
+          pressed: true,
+          value: 1,
+        };
+      });
+      await waitGameTime(page, 0.4);
+      const firing = await read();
+      assert.ok(
+        firing.aiming && firing.water < 100,
+        "the triggers did nothing",
+      );
+      await page.evaluate(() => {
+        window.__pad.buttons[6] = window.__pad.buttons[7] = {
+          pressed: false,
+          value: 0,
+        };
+      });
+      await waitGameTime(page, 0.1);
+      assert.equal((await read()).aiming, false, "aim stayed on");
+      const labels = await page.evaluate(() =>
+        [...document.querySelectorAll("#abilities kbd")].map(
+          (k) => k.textContent,
+        ),
+      );
+      assert.deepEqual(labels, ["RB", "←", "→", "LB"]);
+      await tap(9);
+      assert.equal(
+        await page.evaluate(() => window.__game.state.mode),
+        "pause",
+      );
+      await tap(1);
+      assert.equal(await page.evaluate(() => window.__game.state.mode), "play");
+    });
+  });
+
 const blocks = [
   { name: "desktop-loading", run: desktopLoading },
   { name: "desktop-effects-creatures-slam", run: desktopEffectsCreaturesSlam },
   { name: "desktop-weapons", run: desktopWeapons },
   { name: "desktop-restarts", run: desktopRestarts },
   { name: "desktop-audio", run: desktopAudio },
+  { name: "desktop-controls", run: desktopControls },
   { name: "story", run: storyGroup },
   { name: "mobile", run: mobileGroup },
   { name: "startup", run: startupGroup },

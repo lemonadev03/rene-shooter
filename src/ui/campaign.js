@@ -2,7 +2,7 @@ import { $ } from "../core/utils.js";
 import { state } from "../core/state.js";
 import { DIFFICULTIES } from "../config/waves.js";
 import { CHAPTERS } from "../story/script.js";
-import { setMuted, setMusicEnabled } from "../core/audio.js";
+import { initSettings } from "./settings.js";
 import { initArcade, refreshSelection, selectCourse } from "./arcade.js";
 import { iconEl } from "./icons.js";
 
@@ -19,37 +19,6 @@ const upgrades = [
   ],
 ];
 
-function toggleAudio(type, label, icon, apply) {
-  const buttons = document.querySelectorAll("." + type + "Btn");
-  const key = "rene." + type;
-  let enabled = true;
-  try {
-    enabled = localStorage.getItem(key) !== "off";
-  } catch {
-    /* Private browsing. */
-  }
-  function render() {
-    apply(enabled);
-    for (const button of buttons) {
-      button.setAttribute("aria-pressed", String(enabled));
-      button.title = label + (enabled ? " on" : " off");
-      if (button.closest("#pause")) button.textContent = button.title;
-    }
-  }
-  for (const button of buttons) {
-    if (button.closest("#title")) button.append(iconEl(icon, "white"));
-    button.onclick = () => {
-      enabled = !enabled;
-      render();
-      try {
-        localStorage.setItem(key, enabled ? "on" : "off");
-      } catch {
-        /* Session only. */
-      }
-    };
-  }
-  render();
-}
 let level = 1;
 const records = new Map();
 function recordKey() {
@@ -133,10 +102,7 @@ export function initCampaign({ pause, resume, home, onSelect }) {
   };
   $("easier").onclick = () => changeLevel(-1);
   $("harder").onclick = () => changeLevel(1);
-  toggleAudio("sound", "Sound", "speaker-high", (enabled) =>
-    setMuted(!enabled),
-  );
-  toggleAudio("music", "Music", "music-notes", setMusicEnabled);
+  initSettings();
   $("cabinet").prepend(iconEl("trophy", "#ffdd48"));
   document.querySelector("#title .helpBtn").append(iconEl("question", "white"));
   const modes = [...document.querySelectorAll("[data-mode]")];
@@ -174,7 +140,7 @@ export function initCampaign({ pause, resume, home, onSelect }) {
   $("pauseBtn").onclick = pause;
   $("resume").onclick = resume;
   addEventListener("keydown", (event) => {
-    if (event.repeat || $("guide").open) return;
+    if (event.repeat || document.querySelector("dialog[open]")) return;
     if (event.code === "KeyP" || event.code === "Escape") {
       if (state.mode === "play" || state.mode === "scene") pause();
       else if (state.mode === "pause") resume();

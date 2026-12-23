@@ -6,6 +6,7 @@ import {
   SPRINT_SPEED,
 } from "../config/player.js";
 import { NOVA_DURATION, STASIS_DURATION } from "../config/powers.js";
+import { reducedMotion as reduce } from "../core/settings.js";
 
 // A single transient layer behind the HUD. Re-triggering an effect rewinds it
 // instead of creating another canvas, emitter or timer.
@@ -22,7 +23,6 @@ const duration = {
 };
 const names = Object.keys(duration);
 const age = { ...duration };
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const colors = ["#ffce36", "#ff667c", "#67f8ff", "#fff8c9", "#bf96ff"];
 // Stable variation without consuming gameplay randomness.
 const noise = Float32Array.from({ length: 256 }, (_, i) => {

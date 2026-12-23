@@ -13,13 +13,14 @@ import { sculptRenae, sculptSinag, sculptBasti, sculptHush } from "./people.js";
 import { createPerch, createKettle } from "./props.js";
 import { edge, updateFlames } from "./sculpt.js";
 import { PERCH, SCENES, SUN, TITLE } from "./scenes.js";
+import { reducedMotion as reduced } from "../core/settings.js";
 
 // The cast, the camera and the one lamp that moves with the story. Nothing
 // here is added or removed after loading, so no shader recompiles in play.
 
 /** @type {Record<string, any>} */
 export const cast = {};
-export const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+export { reduced };
 const perch = createPerch();
 const kettle = createKettle();
 const lamp = new THREE.PointLight(0xffa552, 0, 16, 1.7);

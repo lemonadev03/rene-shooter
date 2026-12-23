@@ -15,12 +15,12 @@ import {
   TYPE_PAUSE,
   TYPE_RATE,
 } from "./config.js";
+import { reducedMotion as reduced } from "../core/settings.js";
 
 // Everything the story writes on screen. Each performance is a generator that
 // yields once per frame, so pausing, hiding the tab or restarting needs no
 // timers: the director simply stops stepping it.
 
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 /** Frame time of the current step (s). */
 export const beat = { dt: 0 };
 let tapped = false;

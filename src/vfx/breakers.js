@@ -5,6 +5,7 @@ import { clamp } from "../core/utils.js";
 import { COOLDOWNS, NOVA_DURATION } from "../config/powers.js";
 import { SUN_DAMAGE } from "../config/arcade.js";
 import { HARD_LANDING_VY } from "../config/player.js";
+import { reducedMotion as reduce } from "../core/settings.js";
 
 // Petals of light, streaks and sparks all share a single draw. The geometry always
 // uses quads so the index buffer never changes. Only send the live prefix.
@@ -47,7 +48,6 @@ mesh.frustumCulled = false;
 mesh.userData.excludeFromAO = true;
 mesh.renderOrder = 3;
 
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const tau = Math.PI * 2;
 const white = [4.6, 3.8, 2.6];
 // Rich shadow, translucent midtone, illuminated lip in linear HDR.
