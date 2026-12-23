@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { camera, state as S, player, look } from "../core/state.js";
 import { ScalarSpring } from "../core/spring.js";
 import { on } from "../core/events.js";
+import { reducedMotion } from "../core/settings.js";
 
 const forward = new THREE.Vector3();
 const target = new THREE.Vector3();
@@ -47,7 +48,8 @@ export function updateCamera(dt, sprint = false) {
   noiseTime += dt;
   trauma = Math.max(0, Math.max(trauma, S.shake) - dt * 1.5);
   S.shake = Math.max(0, S.shake - dt);
-  const shake = trauma * trauma;
+  const calm = reducedMotion.matches;
+  const shake = calm ? 0 : trauma * trauma;
   camera.position.copy(player.pos);
   camera.position.y +=
     eye.update(dt, eyeHeight) + Math.max(-0.06, landing.update(dt));
@@ -70,7 +72,7 @@ export function updateCamera(dt, sprint = false) {
     punch.update(dt) + noise(noiseTime, 2.4) * shake * radians(0.65),
   );
   camera.rotateY(noise(noiseTime, 5.3) * shake * radians(0.5));
-  camera.rotateZ(roll.update(dt, strafeRoll + slideRoll));
+  camera.rotateZ(roll.update(dt, calm ? 0 : strafeRoll + slideRoll));
   const targetFov = player.aiming
     ? 55
     : player.dashTime > 0
@@ -86,9 +88,11 @@ export function updateCamera(dt, sprint = false) {
   camera.updateMatrixWorld(true);
 }
 
-/** @param {number} t */
-export function updateTitleCamera(t) {
-  // Keep the shoreline and offshore landmarks framed during arena previews.
+/**
+ * The shoreline behind the upgrade and results screens.
+ * @param {number} t
+ */
+export function updateShoreCamera(t) {
   camera.position.set(Math.sin(t * 0.035) * 5, 3.8, 0);
   camera.lookAt(0, -2.2, 60);
   if (camera.fov !== 72) {

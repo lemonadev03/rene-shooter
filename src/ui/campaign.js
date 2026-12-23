@@ -1,7 +1,8 @@
 import { $ } from "../core/utils.js";
 import { state } from "../core/state.js";
-import { ARENAS, DIFFICULTIES } from "../config/waves.js";
-import { setMuted, setMusicEnabled } from "../core/audio.js";
+import { DIFFICULTIES } from "../config/waves.js";
+import { CHAPTERS } from "../story/script.js";
+import { initSettings } from "./settings.js";
 import { initArcade, refreshSelection, selectCourse } from "./arcade.js";
 import { iconEl } from "./icons.js";
 
@@ -13,42 +14,11 @@ const upgrades = [
   ],
   [
     ["flare", "Solar flare", "Deal 35% more damage", "fire"],
-    ["vamp", "Lifeline", "Recover 8 HP per kill", "heart"],
+    ["vamp", "Lifeline", "Recover 8 HP per creature freed", "heart"],
     ["reserve", "Deep cell", "Spend half the charge per shot", "circles-three"],
   ],
 ];
 
-function toggleAudio(type, label, icon, apply) {
-  const buttons = document.querySelectorAll("." + type + "Btn");
-  const key = "rene." + type;
-  let enabled = true;
-  try {
-    enabled = localStorage.getItem(key) !== "off";
-  } catch {
-    /* Private browsing. */
-  }
-  function render() {
-    apply(enabled);
-    for (const button of buttons) {
-      button.setAttribute("aria-pressed", String(enabled));
-      button.title = label + (enabled ? " on" : " off");
-      if (button.closest("#pause")) button.textContent = button.title;
-    }
-  }
-  for (const button of buttons) {
-    if (button.closest("#title")) button.append(iconEl(icon, "white"));
-    button.onclick = () => {
-      enabled = !enabled;
-      render();
-      try {
-        localStorage.setItem(key, enabled ? "on" : "off");
-      } catch {
-        /* Session only. */
-      }
-    };
-  }
-  render();
-}
 let level = 1;
 const records = new Map();
 function recordKey() {
@@ -85,13 +55,18 @@ export function updateRecord() {
   }
   showLevel();
   $("endBest").textContent =
-    state.difficulty.name + " · " + $("best").textContent;
+    $("best").textContent + " on " + state.difficulty.name;
 }
-export function showUpgrades(onChoose) {
-  $("arrival").textContent = ARENAS[state.arena];
+/** The first upgrade row a chapter needs that has no pick yet, or -1. */
+export const missingUpgrade = (chapter) =>
+  upgrades
+    .slice(0, chapter)
+    .findIndex((row) => !row.some(([key]) => state.perks[key]));
+export function showUpgrades(row, onChoose) {
+  $("arrival").textContent = CHAPTERS[state.arena].title;
   const choices = $("choices");
   choices.replaceChildren();
-  for (const [key, name, effect, icon] of upgrades[state.arena - 1]) {
+  for (const [key, name, effect, icon] of upgrades[row]) {
     const btn = document.createElement("button");
     const effectText = document.createElement("span");
     effectText.textContent = effect;
@@ -109,13 +84,16 @@ export function showUpgrades(onChoose) {
 export function showLoadout() {
   const active = upgrades.flat().filter(([key]) => state.perks[key]);
   $("loadout").textContent = [
-    ARENAS[state.arena],
+    CHAPTERS[state.arena].title,
     state.game === "rush" ? "Sky Rush" : state.difficulty.name,
     ...active.map(([, name]) => name),
-  ].join(" · ");
+  ].join(", ");
 }
-export function initCampaign({ pause, resume, home }) {
-  initArcade(showLevel);
+export function initCampaign({ pause, resume, home, onSelect }) {
+  initArcade(() => {
+    showLevel();
+    onSelect();
+  });
   showLevel();
   const changeLevel = (direction) => {
     if (state.game === "rush") return selectCourse(direction);
@@ -124,10 +102,7 @@ export function initCampaign({ pause, resume, home }) {
   };
   $("easier").onclick = () => changeLevel(-1);
   $("harder").onclick = () => changeLevel(1);
-  toggleAudio("sound", "Sound", "speaker-high", (enabled) =>
-    setMuted(!enabled),
-  );
-  toggleAudio("music", "Music", "music-notes", setMusicEnabled);
+  initSettings();
   $("cabinet").prepend(iconEl("trophy", "#ffdd48"));
   document.querySelector("#title .helpBtn").append(iconEl("question", "white"));
   const modes = [...document.querySelectorAll("[data-mode]")];
@@ -165,9 +140,9 @@ export function initCampaign({ pause, resume, home }) {
   $("pauseBtn").onclick = pause;
   $("resume").onclick = resume;
   addEventListener("keydown", (event) => {
-    if (event.repeat || $("guide").open) return;
+    if (event.repeat || document.querySelector("dialog[open]")) return;
     if (event.code === "KeyP" || event.code === "Escape") {
-      if (state.mode === "play") pause();
+      if (state.mode === "play" || state.mode === "scene") pause();
       else if (state.mode === "pause") resume();
     }
   });

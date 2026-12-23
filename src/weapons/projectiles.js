@@ -11,50 +11,50 @@ import {
   waterJets,
 } from "../core/state.js";
 import { projectileHitsSolid, _hitP } from "../core/collision.js";
-import { beep, noiseHit, setHeatRayLoop } from "../core/audio.js";
+import { beep, noiseHit, setSunbeamLoop } from "../core/audio.js";
 import { spawnP } from "../vfx/particles.js";
 import { damageEnemy } from "../enemies/monsters.js";
 import { hurtPlayer } from "../player/controller.js";
 import { getMuzzleWorldPosition } from "./viewmodel.js";
 import { on, emit } from "../core/events.js";
 import { MAX_HP, MAX_CHARGE } from "../config/session.js";
-import { setHeatBeamTarget } from "../vfx/beam.js";
+import { setSunbeamTarget } from "../vfx/beam.js";
 import { spawnImpact } from "../vfx/impacts.js";
 import {
-  WEAPON_HEAT_RAY,
+  WEAPON_SUNBEAM,
   CHARGE_PER_KILL,
   FLARE_MULT,
   VAMP_HEAL,
   EMPTY_CHARGE_COOLDOWN,
-  HEAT_RAY_RANGE,
-  HEAT_RAY_THICKNESS,
-  HEAT_RAY_SPREAD_AIMED,
-  HEAT_RAY_SPREAD_HIP,
-  HEAT_RAY_COOLDOWN,
-  HEAT_RAY_COOLDOWN_RAPID,
-  HEAT_RAY_COST,
-  HEAT_RAY_COST_RAPID,
-  HEAT_RAY_DAMAGE,
-  HEAT_RAY_DAMAGE_MEGA,
-  SPONGE_AIM_DISTANCE,
-  SPONGE_COOLDOWN,
-  SPONGE_COOLDOWN_RAPID,
-  SPONGE_COST,
-  SPONGE_COST_RAPID,
-  SPONGE_SHAKE,
-  SPONGE_COUNT,
-  SPONGE_SCALE,
-  SPONGE_SCALE_MEGA,
-  SPONGE_SPREAD_SIDE,
-  SPONGE_SPREAD_DOWN,
-  SPONGE_SPREAD_UP,
-  SPONGE_SPEED,
-  SPONGE_LIFE,
-  SPONGE_DAMAGE,
-  SPONGE_DAMAGE_MEGA,
-  SPONGE_RADIUS,
-  SPONGE_RADIUS_MEGA,
-  SPONGE_GRAVITY,
+  SUNBEAM_RANGE,
+  SUNBEAM_THICKNESS,
+  SUNBEAM_SPREAD_AIMED,
+  SUNBEAM_SPREAD_HIP,
+  SUNBEAM_COOLDOWN,
+  SUNBEAM_COOLDOWN_RAPID,
+  SUNBEAM_COST,
+  SUNBEAM_COST_RAPID,
+  SUNBEAM_DAMAGE,
+  SUNBEAM_DAMAGE_MEGA,
+  SPARK_AIM_DISTANCE,
+  SPARK_COOLDOWN,
+  SPARK_COOLDOWN_RAPID,
+  SPARK_COST,
+  SPARK_COST_RAPID,
+  SPARK_SHAKE,
+  SPARK_COUNT,
+  SPARK_SCALE,
+  SPARK_SCALE_MEGA,
+  SPARK_SPREAD_SIDE,
+  SPARK_SPREAD_DOWN,
+  SPARK_SPREAD_UP,
+  SPARK_SPEED,
+  SPARK_LIFE,
+  SPARK_DAMAGE,
+  SPARK_DAMAGE_MEGA,
+  SPARK_RADIUS,
+  SPARK_RADIUS_MEGA,
+  SPARK_GRAVITY,
   WATER_JET_SPEED,
   WATER_JET_LEAD,
   WATER_JET_LIFE,
@@ -78,9 +78,9 @@ on("kill", () => {
 
 // Resolve the camera ray before drawing from the muzzle, so the crosshair owns the hit.
 const trace = { enemy: null, type: null };
-function traceHeatRay() {
+function traceSunbeam() {
   const origin = camera.position;
-  let distance = HEAT_RAY_RANGE,
+  let distance = SUNBEAM_RANGE,
     enemy = null,
     type = null;
   if (_dir.y < -1e-6) {
@@ -115,7 +115,7 @@ function traceHeatRay() {
       _impact.x,
       _impact.y,
       _impact.z,
-      HEAT_RAY_THICKNESS,
+      SUNBEAM_THICKNESS,
     )
   ) {
     _impact.copy(_hitP);
@@ -126,25 +126,24 @@ function traceHeatRay() {
   trace.type = type;
   return trace;
 }
-const spongeGeo = new THREE.BoxGeometry(0.3, 0.22, 0.3),
-  spongeMat = new THREE.MeshStandardMaterial({
-    color: 0xffe23a,
-    roughness: 0.95,
-    emissive: 0xffd23a,
-    emissiveIntensity: 0.25,
+// Seeds of light: a white-hot heart that the bloom softens.
+const sparkGeo = new THREE.IcosahedronGeometry(0.13, 2),
+  sparkMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(5.2, 3.3, 1.1),
   });
+// What the creatures throw back: a clot of night.
 const fireGeo = new THREE.SphereGeometry(0.18, 10, 10),
   fireMat = new THREE.MeshStandardMaterial({
-    color: 0x38bdf8,
-    emissive: 0x0284c7,
-    emissiveIntensity: 1.4,
+    color: 0x7a66ff,
+    emissive: 0x5b3dff,
+    emissiveIntensity: 1.6,
     roughness: 0.15,
     transparent: true,
     opacity: 0.92,
   });
 // mesh pools: avoid alloc/GC churn at ~18 shots/sec
 const _jetPool = [],
-  _sPool = [];
+  _sparkPool = [];
 function takeShot(pool, geo, mat) {
   const shot = pool.pop() || {
     m: new THREE.Mesh(geo, mat),
@@ -166,7 +165,7 @@ function shoot(dt) {
   if (firing && !wasFiring) player.fireCd = 0;
   wasFiring = firing;
   if (!firing) {
-    setHeatRayLoop(false);
+    setSunbeamLoop(false);
     return;
   }
   const rapid = S.overdrive > 0 || S.pu.rapid > 0,
@@ -175,23 +174,21 @@ function shoot(dt) {
     S.overdrive > 0
       ? 0
       : (S.perks.reserve ? 0.5 : 1) *
-        (S.weapon === WEAPON_HEAT_RAY
+        (S.weapon === WEAPON_SUNBEAM
           ? rapid
-            ? HEAT_RAY_COST_RAPID
-            : HEAT_RAY_COST
+            ? SUNBEAM_COST_RAPID
+            : SUNBEAM_COST
           : rapid
-            ? SPONGE_COST_RAPID
-            : SPONGE_COST);
+            ? SPARK_COST_RAPID
+            : SPARK_COST);
   const power = S.perks.flare ? FLARE_MULT : 1;
   // Keep the ribbon attached to the current aim between damage ticks.
-  if (S.weapon === WEAPON_HEAT_RAY && player.fireCd > 0 && S.water >= cost) {
+  if (S.weapon === WEAPON_SUNBEAM && player.fireCd > 0 && S.water >= cost) {
     camera.getWorldDirection(_dir).add(_spread).normalize();
-    traceHeatRay();
-    setHeatBeamTarget(_impact);
+    traceSunbeam();
+    setSunbeamTarget(_impact);
   }
-  const rayHum = setHeatRayLoop(
-    S.weapon === WEAPON_HEAT_RAY && S.water >= cost,
-  );
+  const rayHum = setSunbeamLoop(S.weapon === WEAPON_SUNBEAM && S.water >= cost);
   if (player.fireCd > 0) return;
   if (S.water < cost) {
     player.fireCd = EMPTY_CHARGE_COOLDOWN;
@@ -201,8 +198,8 @@ function shoot(dt) {
   }
   camera.getWorldDirection(_dir);
   getMuzzleWorldPosition(_tip);
-  if (S.weapon === WEAPON_HEAT_RAY) {
-    const spread = player.aiming ? HEAT_RAY_SPREAD_AIMED : HEAT_RAY_SPREAD_HIP;
+  if (S.weapon === WEAPON_SUNBEAM) {
+    const spread = player.aiming ? SUNBEAM_SPREAD_AIMED : SUNBEAM_SPREAD_HIP;
     _spread.set(
       rand(-spread, spread),
       rand(-spread, spread),
@@ -210,7 +207,7 @@ function shoot(dt) {
     );
     _dir.add(_spread).normalize();
   } else {
-    _target.copy(camera.position).addScaledVector(_dir, SPONGE_AIM_DISTANCE);
+    _target.copy(camera.position).addScaledVector(_dir, SPARK_AIM_DISTANCE);
     _dir.copy(_target).sub(_tip).normalize();
   }
   emit("shot", {
@@ -220,14 +217,14 @@ function shoot(dt) {
     origin: _tip,
     dir: _dir,
   });
-  if (S.weapon === WEAPON_HEAT_RAY) {
-    player.fireCd = rapid ? HEAT_RAY_COOLDOWN_RAPID : HEAT_RAY_COOLDOWN;
+  if (S.weapon === WEAPON_SUNBEAM) {
+    player.fireCd = rapid ? SUNBEAM_COOLDOWN_RAPID : SUNBEAM_COOLDOWN;
     S.water = Math.max(0, S.water - cost);
-    const { enemy, type } = traceHeatRay();
-    setHeatBeamTarget(_impact);
+    const { enemy, type } = traceSunbeam();
+    setSunbeamTarget(_impact);
     if (type) spawnImpact(type, _impact);
     if (enemy) {
-      const dmg = power * (mega ? HEAT_RAY_DAMAGE_MEGA : HEAT_RAY_DAMAGE);
+      const dmg = power * (mega ? SUNBEAM_DAMAGE_MEGA : SUNBEAM_DAMAGE);
       damageEnemy(enemy, dmg, _impact);
       emit("hit", { pos: _impact, enemy, dmg, killed: enemy.dead });
       if (enemy.dead) emit("kill", { pos: _impact, enemy });
@@ -235,24 +232,24 @@ function shoot(dt) {
     // Clips still loading: fall back to the per-shot synth crackle.
     if (!rayHum) noiseHit(0.035, 0.025, 1500);
   } else {
-    // SPONGE BURST: dry sponge cubes that drink monsters dry
-    player.fireCd = rapid ? SPONGE_COOLDOWN_RAPID : SPONGE_COOLDOWN;
+    // A handful of sparks, tossed in an arc
+    player.fireCd = rapid ? SPARK_COOLDOWN_RAPID : SPARK_COOLDOWN;
     S.water = Math.max(0, S.water - cost);
-    S.shake = Math.max(S.shake, SPONGE_SHAKE);
-    for (let i = 0; i < SPONGE_COUNT; i++) {
-      const shot = takeShot(_sPool, spongeGeo, spongeMat);
+    S.shake = Math.max(S.shake, SPARK_SHAKE);
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      const shot = takeShot(_sparkPool, sparkGeo, sparkMat);
       const { m, v } = shot;
-      m.scale.setScalar(mega ? SPONGE_SCALE_MEGA : SPONGE_SCALE);
+      m.scale.setScalar(mega ? SPARK_SCALE_MEGA : SPARK_SCALE);
       m.rotation.set(rand(0, 3), rand(0, 3), 0);
       m.position.copy(_tip);
       v.copy(_dir);
-      v.x += rand(-SPONGE_SPREAD_SIDE, SPONGE_SPREAD_SIDE);
-      v.y += rand(-SPONGE_SPREAD_DOWN, SPONGE_SPREAD_UP);
-      v.z += rand(-SPONGE_SPREAD_SIDE, SPONGE_SPREAD_SIDE);
-      v.normalize().multiplyScalar(SPONGE_SPEED);
-      shot.life = SPONGE_LIFE;
-      shot.dmg = power * (mega ? SPONGE_DAMAGE_MEGA : SPONGE_DAMAGE);
-      shot.r = mega ? SPONGE_RADIUS_MEGA : SPONGE_RADIUS;
+      v.x += rand(-SPARK_SPREAD_SIDE, SPARK_SPREAD_SIDE);
+      v.y += rand(-SPARK_SPREAD_DOWN, SPARK_SPREAD_UP);
+      v.z += rand(-SPARK_SPREAD_SIDE, SPARK_SPREAD_SIDE);
+      v.normalize().multiplyScalar(SPARK_SPEED);
+      shot.life = SPARK_LIFE;
+      shot.dmg = power * (mega ? SPARK_DAMAGE_MEGA : SPARK_DAMAGE);
+      shot.r = mega ? SPARK_RADIUS_MEGA : SPARK_RADIUS;
       bullets.push(shot);
     }
     noiseHit(0.16, 0.08, 700);
@@ -283,7 +280,7 @@ export function updateProjectiles(dt, _frame) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i];
     b.life -= dt;
-    b.v.y -= SPONGE_GRAVITY * dt;
+    b.v.y -= SPARK_GRAVITY * dt;
     const bx0 = b.m.position.x,
       by0 = b.m.position.y,
       bz0 = b.m.position.z;
@@ -302,11 +299,11 @@ export function updateProjectiles(dt, _frame) {
       )
     ) {
       b.m.position.copy(_hitP);
-      spawnP(b.m.position, 4, 0x7dd3fc, 1.4, 0.35, -4, 1.4);
+      spawnP(b.m.position, 4, 0xffd27a, 1.4, 0.35, -4, 1.4);
       dead = true;
     } // solid prop: bolt stops
     if (b.m.position.y < 0.05 && !dead) {
-      spawnP(b.m.position, 4, 0x7dd3fc, 1.4, 0.35, -4, 1.4);
+      spawnP(b.m.position, 4, 0xffd27a, 1.4, 0.35, -4, 1.4);
       dead = true;
     }
     {
@@ -314,7 +311,7 @@ export function updateProjectiles(dt, _frame) {
       b.m.rotation.y += dt * 7;
     }
     if ((_frame + i) % 3 === 0)
-      spawnP(b.m.position, 1, 0xffe23a, 0.25, 0.22, 1, 0.4); // sponge trail at 1/3 rate
+      spawnP(b.m.position, 1, 0xffc65c, 0.25, 0.22, 1, 0.4); // a trail at 1/3 rate
     if (!dead)
       for (const e of enemies) {
         if (e.dead) continue;
@@ -336,7 +333,7 @@ export function updateProjectiles(dt, _frame) {
         }
       }
     if (dead) {
-      releaseShot(_sPool, b);
+      releaseShot(_sparkPool, b);
       bullets.splice(i, 1);
     }
   }
@@ -355,7 +352,7 @@ export function updateProjectiles(dt, _frame) {
       fz0 = b.m.position.z;
     b.m.position.addScaledVector(b.v, dt);
     if ((_frame + i) % 2 === 0)
-      spawnP(b.m.position, 1, 0x38bdf8, 0.4, 0.3, -2, 0.6);
+      spawnP(b.m.position, 1, 0x9b86ff, 0.4, 0.3, -2, 0.6);
     let dead = b.life <= 0 || b.m.position.y < 0;
     if (
       !dead &&
@@ -370,7 +367,7 @@ export function updateProjectiles(dt, _frame) {
       )
     ) {
       b.m.position.copy(_hitP);
-      spawnP(b.m.position, 10, 0x38bdf8, 2, 0.4, -3, 2);
+      spawnP(b.m.position, 10, 0x9b86ff, 2, 0.4, -3, 2);
       dead = true;
     } // solid prop: spit splashes
     _v1.copy(player.pos);
@@ -380,7 +377,7 @@ export function updateProjectiles(dt, _frame) {
       b.m.position.distanceToSquared(_v1) < WATER_JET_HIT_RADIUS_SQ
     ) {
       hurtPlayer(WATER_JET_DAMAGE);
-      spawnP(b.m.position, 10, 0x38bdf8, 2, 0.4, -3, 2);
+      spawnP(b.m.position, 10, 0x9b86ff, 2, 0.4, -3, 2);
       dead = true;
     }
     if (dead) {
@@ -391,7 +388,7 @@ export function updateProjectiles(dt, _frame) {
 }
 export function resetProjectiles() {
   wasFiring = false;
-  bullets.forEach((b) => releaseShot(_sPool, b));
+  bullets.forEach((b) => releaseShot(_sparkPool, b));
   bullets.length = 0;
   waterJets.forEach((b) => releaseShot(_jetPool, b));
   waterJets.length = 0;
@@ -402,14 +399,14 @@ let warmupShots;
 function takeWarmupMeshes() {
   warmupShots = [
     takeShot(_jetPool, fireGeo, fireMat),
-    takeShot(_sPool, spongeGeo, spongeMat),
+    takeShot(_sparkPool, sparkGeo, sparkMat),
   ];
   return warmupShots.map((shot) => shot.m);
 }
 function returnWarmupMeshes() {
-  const [fire, sponge] = warmupShots;
+  const [fire, spark] = warmupShots;
   warmupShots = null;
   releaseShot(_jetPool, fire);
-  releaseShot(_sPool, sponge);
+  releaseShot(_sparkPool, spark);
 }
 export { shoot, fireWaterJet, takeWarmupMeshes, returnWarmupMeshes };

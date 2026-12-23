@@ -11,6 +11,7 @@ import {
 } from "../core/state.js";
 import { beep, noiseHit } from "../core/audio.js";
 import { spawnP } from "../vfx/particles.js";
+import { freeLight, unravel } from "../vfx/freed.js";
 import { feed } from "../ui/hud.js";
 import { hurtPlayer } from "../player/controller.js";
 import { inSea, bedY } from "../world/ocean.js";
@@ -99,14 +100,14 @@ function addEnemy(kind, x, z, boss = false) {
   }
   enemies.push(e);
   _v3.set(x, 0.6, z);
-  spawnP(_v3, 14, 0x38bdf8, 2, 0.6, 1, 2.5);
+  spawnP(_v3, 14, 0x8f7bff, 1.6, 0.9, 1, 2);
   return e;
 }
-function burstGusher(e) {
+function burstSweller(e) {
   _v3.copy(e.pos);
   _v3.y += 0.8;
-  spawnP(_v3, 36, 0x38bdf8, 4.2, 0.7, -4, 3.6);
-  spawnP(_v3, 20, 0xe0f2fe, 3, 0.5, -3, 3);
+  spawnP(_v3, 36, 0x8f7bff, 4.2, 0.9, -0.6, 2.8);
+  spawnP(_v3, 20, 0xffd08a, 3, 0.8, 0.8, 2);
   spawnP(_v3, 14, 0xffffff, 2, 0.9, 1, 2);
   noiseHit(0.35, 0.2, 900);
   beep(500, 0.25, "sine", 0.08, -350);
@@ -116,19 +117,21 @@ function burstGusher(e) {
 function killEnemy(e, scored = true) {
   if (e.dead) return;
   e.dead = true;
-  if (e.kind === 4) burstGusher(e);
+  if (e.kind === 4) burstSweller(e);
   if (scored) {
     S.kills++;
     S.combo++;
     S.comboT = 2.2;
     const pts = e.def.score * Math.max(1, S.combo);
     S.score += pts;
-    feed(`${titleCase(e.def.name)} evaporated +${pts}`);
-  } else feed("Gusher burst");
+    feed(`${titleCase(e.def.name)} freed +${pts}`);
+  } else feed("The Sweller burst");
   _v3.copy(e.pos);
   _v3.y += 0.8;
-  spawnP(_v3, 30, 0xffffff, 3.2, 0.9, 1, 3.5);
-  spawnP(_v3, 16, 0x38bdf8, 3, 0.7, -4, 3);
+  // The light it held goes home, and the rest drifts apart.
+  freeLight(_v3, e.def.body);
+  spawnP(_v3, 14, 0xffd08a, 1.7, 1.2, 1.1, 1.6);
+  if (!e.boss) unravel(e.kind, e.creature.body, e.def.body);
   beep(600, 0.18, "sine", 0.07, 500);
   noiseHit(0.3, 0.14, 1200);
   const sx = e.pos.x,
@@ -137,15 +140,15 @@ function killEnemy(e, scored = true) {
     breakUndertow(e);
     _v3.copy(e.pos);
     _v3.y += e.s;
-    spawnP(_v3, 110, 0xffd15c, 8, 1.35, -7, 6);
-    spawnP(_v3, 100, 0x64fff8, 6, 1.35, -6, 6);
+    spawnP(_v3, 90, 0xffd15c, 4.5, 2.1, 0.7, 2);
+    spawnP(_v3, 70, 0xb7a8ff, 3.6, 2.3, 0.9, 1.8);
     noiseHit(0.3, 0.18, 300);
     e.warning = "";
   }
   scene.remove(e.g);
   if (e.kind === 5) {
-    // PUDDLER pops into two Droplets
-    feed("Puddler split into two droplets");
+    // The Splitter comes apart into two Wisps
+    feed("The Splitter became two Wisps");
     addEnemy(0, sx - 0.8, sz);
     addEnemy(0, sx + 0.8, sz);
   }
@@ -164,7 +167,7 @@ function damageEnemy(e, dmg, hitPos) {
     noiseHit(0.07, 0.07, 900);
     e.creature.setShield(Math.max(0, e.shieldHp / e.maxShield));
     if (e.shieldHp <= 0) {
-      feed("Coral Warden's shell broke");
+      feed("The Shell Warden’s shell broke");
       e.speed *= 1.4;
       _v3.copy(e.pos);
       _v3.y += 0.8;
@@ -174,8 +177,8 @@ function damageEnemy(e, dmg, hitPos) {
   }
   e.hp -= dmg;
   e.wet = 1;
-  spawnP(hitPos, 7, 0x7dd3fc, 2.2, 0.45, -5, 2);
-  spawnP(hitPos, 5, 0xffffff, 1.2, 0.7, 1.5, 2); // splash + steam
+  spawnP(hitPos, 7, 0xffc266, 2.2, 0.5, -2, 1.7);
+  spawnP(hitPos, 5, 0xc9b8ff, 1.2, 0.8, 1.5, 1.7); // sparks of light, wisps of night
   noiseHit(0.09, 0.05, 3000);
   if (e.hp <= 0) killEnemy(e, true);
 }
@@ -203,7 +206,7 @@ function moveEnemy(e, mx, mz, speed, dt) {
   if (e.blocked > VAULT_DELAY && e.foot === body.floor && e.state === "chase") {
     e.vy = VAULT_SPEED;
     e.blocked = 0;
-    spawnP(e.pos, 6, 0x94f0ff, 1.4, 0.35, -3, 2);
+    spawnP(e.pos, 6, 0xb7a8ff, 1.4, 0.45, -1.5, 1.8);
   }
   e.vy -= VAULT_GRAVITY * dt;
   e.foot += e.vy * dt;
@@ -244,7 +247,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
   for (const e of enemies) {
     if (e.dead) continue;
     alive++;
-    // home turf: water monsters rehydrate (regen + haste) in the OCEAN only; sun pools dry them out — lure them onto dry sand and into the light
+    // Creatures of the night mend in the clouds. Standing in a sun pool shakes their light loose, so lure them into one.
     const inWater = inSea(e.pos.x, e.pos.z);
     let inSun = false;
     for (const spot of sunPoolSpots) {
@@ -301,7 +304,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
       if (e.state !== "chase") mv = 0;
     }
     if (e.kind === 0) {
-      // DROPLET: zigzag weave
+      // Wisp: zigzag weave
       const w = Math.sin(e.phase * 1.6) * 0.55;
       mx = dx - dz * w;
       mz = dz + dx * w;
@@ -310,7 +313,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
       mz /= l;
     }
     if (e.kind === 3) {
-      // SURFER: windup → lunge → tired (backsteps first if already in your face)
+      // Darter: windup → lunge → tired (backsteps first if already in your face)
       if (e.state === "chase" && e.abCd <= 0 && dist < 7 && dist > 2.1) {
         e.state = "windup";
         e.stateT = 0.55;
@@ -350,7 +353,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
         e.boost = 1.08;
         _v3.copy(e.pos);
         _v3.y += 0.5;
-        spawnP(_v3, 1, 0x7dd3fc, 0.5, 0.3, 0, 0.5);
+        spawnP(_v3, 1, 0xc9b8ff, 0.5, 0.4, 0, 0.5);
         e.stateT -= dt;
         if (e.stateT <= 0) {
           e.state = "tired";
@@ -366,14 +369,14 @@ export function updateMonsters(dt, t, fireWaterJet) {
       }
     }
     if (e.kind === 4) {
-      // GUSHER: swells at close range, then bursts
+      // Sweller: swells at close range, then bursts
       if (
         e.burstTimer < 0 &&
         dist < 2.5 &&
         Math.abs(player.pos.y - e.foot) < 2
       ) {
         e.burstTimer = 0.85;
-        feed("Gusher about to burst. Get clear.");
+        feed("The Sweller is about to burst. Move away.");
       }
       if (e.burstTimer >= 0) {
         e.burstTimer -= dt;
@@ -423,7 +426,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
       }
     }
     if (e.kind === 7 && e.healCd <= 0) {
-      // RAIN SHAMAN: heal the most-wounded ally nearby
+      // Dusk Shaman: heal the most-wounded ally nearby
       let best = null,
         bf = 1;
       for (const o of enemies) {
@@ -535,13 +538,13 @@ export function updateMonsters(dt, t, fireWaterJet) {
           hurtPlayer(e.def.dmg);
           _v3.copy(player.pos);
           _v3.y += 1.1;
-          spawnP(_v3, 12, 0x38bdf8, 2, 0.45, -3, 2);
+          spawnP(_v3, 12, 0x8f7bff, 2, 0.55, -1.5, 1.8);
         }
       } else if (inReach) e.strikeT = STRIKE_DELAY;
     }
     telegraph(e);
     if (e.kind === 2) {
-      // JETTER: single shots, burst of 3 on wave 5
+      // Spitter: single shots, burst of 3 on wave 5
       if (e.burstLeft > 0) {
         e.burstT -= dt;
         if (e.burstT <= 0) {
@@ -558,7 +561,7 @@ export function updateMonsters(dt, t, fireWaterJet) {
       }
     }
     // The creature animates itself from the same state the AI uses: windup
-    // covers the Brute/Surfer telegraphs and the Gusher's pre-burst swell.
+    // covers the Brute and Darter telegraphs and the Sweller's pre-burst swell.
     const aiming = e.kind === 2 && e.shootCd < 0.55 && dist < 27 && dist > 4;
     e.pose.state = attacked
       ? "attack"

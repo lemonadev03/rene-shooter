@@ -1,14 +1,14 @@
 {
   "name": "Renae: Carry the Sun",
   "short_name": "Renae",
-  "description": "Renae carries the last piece of the sun in her blaster. Turn back the tide creatures, recharge in drifting sun pools and light the islands again. A first-person adventure that plays free in your browser.",
-  "id": "/rene-shooter/",
-  "start_url": "https://lemonadev03.github.io/rene-shooter/",
-  "scope": "https://lemonadev03.github.io/rene-shooter/",
+  "description": "Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#7ed6f2",
-  "theme_color": "#0284c7",
+  "background_color": "#120f2b",
+  "theme_color": "#120f2b",
   "categories": [
     "games",
     "entertainment"
@@ -39,7 +39,7 @@
       "sizes": "1200x630",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "Sunbreak Bay at midday, with palms, a lighthouse and hot-air balloons over the water, and the title Renae: Carry the Sun"
+      "label": "Renae stands on a rock above a sea of clouds, facing an eclipsed sun among floating isles and hot-air balloons, with the title Renae: Carry the Sun"
     }
   ]
 }

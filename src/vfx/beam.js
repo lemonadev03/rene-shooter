@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { scene, camera, state, input } from "../core/state.js";
 import { on } from "../core/events.js";
 import { getMuzzleWorldPosition } from "../weapons/viewmodel.js";
-import { HEAT_RAY_COST, HEAT_RAY_COST_RAPID } from "../config/weapons.js";
+import { SUNBEAM_COST, SUNBEAM_COST_RAPID } from "../config/weapons.js";
 
 const start = new THREE.Vector3(),
   end = new THREE.Vector3();
@@ -47,11 +47,11 @@ const material = new THREE.ShaderMaterial({
   toneMapped: false,
 });
 const beam = new THREE.Mesh(geometry, material);
-beam.name = "Heat Ray beam";
+beam.name = "Sunbeam";
 beam.frustumCulled = false;
 beam.visible = false;
 const muzzleLight = new THREE.PointLight(0xffae38, 0, 5, 2);
-muzzleLight.name = "Heat Ray muzzle light";
+muzzleLight.name = "Sunbeam muzzle light";
 muzzleLight.castShadow = false;
 let fade = 0,
   pulse = 0;
@@ -84,7 +84,7 @@ function drawBeam() {
   beam.visible = fade > 0;
 }
 
-export { beam as heatBeamMesh };
+export { beam as sunbeamMesh };
 
 export function initBeam() {
   // Keep the light in the scene even when idle: light-count changes recompile materials.
@@ -95,7 +95,7 @@ export function initBeam() {
 }
 
 /** @param {THREE.Vector3} point */
-export function setHeatBeamTarget(point) {
+export function setSunbeamTarget(point) {
   end.copy(point);
   fade = 0.06;
   drawBeam();
@@ -107,10 +107,10 @@ export function setHeatBeamTarget(point) {
 export function updateBeam(dt) {
   material.uniforms.time.value = state.time;
   pulse = Math.max(0, pulse - dt * 22);
-  // Same charge test as shoot(): below one shot's cost the gun is waiting to recharge, so the beam fades.
+  // Same charge test as shoot(): below one shot's cost the lamp is waiting to recharge, so the beam fades.
   const cost =
     (state.perks.reserve ? 0.5 : 1) *
-    (state.pu.rapid > 0 ? HEAT_RAY_COST_RAPID : HEAT_RAY_COST);
+    (state.pu.rapid > 0 ? SUNBEAM_COST_RAPID : SUNBEAM_COST);
   const firing =
     state.game !== "rush" &&
     state.mode === "play" &&

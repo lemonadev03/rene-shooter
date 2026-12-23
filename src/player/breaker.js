@@ -16,6 +16,7 @@ import {
   COUNTER_RADIUS,
   COUNTER_TRAVEL,
 } from "../config/breaker.js";
+import { reducedMotion as reduced } from "../core/settings.js";
 
 export const breaker = {
   active: 0,
@@ -27,7 +28,6 @@ export const breaker = {
 
 const tau = 2 * Math.PI;
 const guardSegments = 144;
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const targets = [];
 const origin = new THREE.Vector3();
 const impact = new THREE.Vector3();
@@ -201,7 +201,7 @@ function absorb() {
     state.water = Math.min(MAX_CHARGE, state.water + COUNTER_CHARGE);
     if (!reduced.matches) state.shake = Math.max(state.shake, 0.34);
     // Defer hits until the next simulation tick. The intercept may be in
-    // the middle of updating monsters, resolving a jet, or killing a Gusher.
+    // the middle of updating monsters, resolving a jet, or killing a Sweller.
     origin.copy(player.pos);
     wave.position.copy(origin);
     spray.position.copy(origin);
@@ -246,7 +246,7 @@ function counterHits(radius) {
     ? Math.round(COUNTER_DAMAGE * FLARE_MULT)
     : COUNTER_DAMAGE;
   // Only creatures present on impact can be swept up. A dasher crossing
-  // the front between ticks still gets hit. Puddler offspring are spared.
+  // the front between ticks still gets hit. Splitter offspring are spared.
   for (let i = targets.length - 1; i >= 0; i--) {
     const e = targets[i];
     if (!e || e.dead) continue;

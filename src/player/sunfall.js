@@ -15,6 +15,7 @@ import { updateHealthBar } from "../enemies/monsterModel.js";
 import { playCue } from "../core/audio.js";
 import { spawnP } from "../vfx/particles.js";
 import { screenFX } from "../vfx/screen.js";
+import { reducedMotion as reduce } from "../core/settings.js";
 
 const stage = new THREE.Group();
 const sun = new THREE.Group();
@@ -23,7 +24,6 @@ const point = new THREE.Vector3(),
   axis = new THREE.Vector3(),
   impact = new THREE.Vector3();
 const tau = 2 * Math.PI;
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const label = $("combatText"),
   meter = $("sunfall");
 let age = -1,
@@ -110,7 +110,7 @@ export function initSunfall() {
           ? "Sunfall ready"
           : "V   /   Sunfall ready",
       );
-    } else if (air) notice("Airborne kill  +" + SUN_AIR + "%");
+    } else if (air) notice("Freed in midair  +" + SUN_AIR + "%");
   });
   addEventListener("keydown", (e) => {
     if (e.code === "KeyV" && !e.repeat && !e.metaKey && !e.altKey && !e.ctrlKey)
@@ -149,7 +149,7 @@ export function resetSunfall() {
 function cast() {
   if (state.mode !== "play" || state.game === "rush" || age >= 0) return;
   if (state.sun < SUN_CAP) {
-    notice("Airborne kills charge Sunfall faster");
+    notice("Free creatures in midair to charge Sunfall faster");
     return;
   }
   let best = -Infinity;

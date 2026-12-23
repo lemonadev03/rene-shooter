@@ -22,7 +22,7 @@ export const PU_TYPES = [
     k: "rapid",
     icon: "lightning",
     iconColor: "#ffd23a",
-    name: "RAPID RAY",
+    name: "QUICK LIGHT",
     col: 0xffd23a,
     dur: 10,
   },
@@ -30,7 +30,7 @@ export const PU_TYPES = [
     k: "power",
     icon: "fire",
     iconColor: "#ffd23a",
-    name: "MEGA HEAT",
+    name: "HIGH NOON",
     col: 0xff7b1c,
     dur: 12,
   },
@@ -38,7 +38,7 @@ export const PU_TYPES = [
     k: "speed",
     icon: "sneaker-move",
     iconColor: "#2dd4bf",
-    name: "SPEED SODA",
+    name: "TAILWIND",
     col: 0x2dd4bf,
     dur: 10,
   },
@@ -54,7 +54,7 @@ export const PU_TYPES = [
     k: "freeze",
     icon: "snowflake",
     iconColor: "#fff",
-    name: "SALT STORM",
+    name: "STAR FROST",
     col: 0xf5f5f0,
     dur: 6,
   },
@@ -62,13 +62,13 @@ export const PU_TYPES = [
 
 /** Distance from a powerup at which the player picks it up (m). */
 export const POWERUP_PICKUP_RADIUS = 1.5;
-/** Time a powerup stays on the beach before it despawns (s). */
+/** Time a powerup stays on the isle before it despawns (s). */
 export const POWERUP_LIFETIME = 26;
 /** Shortest wait between powerup spawns (s). */
 export const POWERUP_SPAWN_MIN = 10;
 /** Longest wait between powerup spawns (s). */
 export const POWERUP_SPAWN_MAX = 15;
-/** Most powerups on the beach at once. */
+/** Most powerups on the isle at once. */
 export const POWERUP_MAX_ALIVE = 2;
 /** HP restored by the heal powerup (HP). */
 export const HEAL_AMOUNT = 40;

@@ -13,10 +13,18 @@ import {
   PLAYER_R,
   PLAYER_HEIGHT,
   OCEAN_GRACE,
-  OCEAN_RETURN_SPEED,
   OCEAN_HEAL_RATE,
   OCEAN_WARNING_TIME,
   OCEAN_RECOVERY_RATE,
+  CLOUD_JUMP_VELOCITY,
+  CLOUD_FALL_GRAVITY,
+  CLOUD_FALL_SPEED,
+  CLOUD_CATCH_RATE,
+  UPDRAFT_HEIGHT,
+  UPDRAFT_RISE,
+  UPDRAFT_MIN_TIME,
+  UPDRAFT_TIME_PER_M,
+  UPDRAFT_INLAND,
   BOUNDS_MIN_X,
   BOUNDS_MAX_X,
   BOUNDS_MIN_Z,
@@ -52,16 +60,15 @@ import {
   CHARGE_RATE_REST,
   CHARGE_REST_DELAY,
   SOLAR_MULT,
-  CHARGE_RATE_OCEAN,
   LOW_CHARGE_HINT,
   HP_REGEN_DELAY,
   HP_REGEN_RATE,
 } from "../config/player.js";
 import { resolveCollision } from "../core/collision.js";
 import { updateBalls } from "../world/beach.js";
-import { inSea } from "../world/ocean.js";
+import { inSea, seaZ } from "../world/ocean.js";
 import { spawnP } from "../vfx/particles.js";
-import { beep, stepSound } from "../core/audio.js";
+import { beep, playCue, stepSound } from "../core/audio.js";
 import { EL } from "../ui/hud.js";
 import { emit } from "../core/events.js";
 const _v3 = new THREE.Vector3();
@@ -73,7 +80,13 @@ let jumpBuffer = 0;
 let slideHeld = false;
 let strideLeft = 0;
 let restTime = 0;
+// The arc that carries the player home from the clouds, while one is running.
+const updraft = { left: 0, length: 0, x: 0, z: 0, lift: 0 };
+const landing = new THREE.Vector3();
+let wasInClouds = false;
 export function resetController() {
+  updraft.left = 0;
+  wasInClouds = false;
   coyoteTime = 0;
   jumpBuffer = 0;
   slideHeld = false;
@@ -105,8 +118,62 @@ function footBurst(n, color, speed) {
   spawnP(_v3, n, color, speed, 0.4, -3, 1.2);
 }
 
+// The clouds sit at ground level past the shore. A deck above them is dry, and
+// Sky Rush keeps its own jump arcs.
+const overClouds = () =>
+  S.game !== "rush" && body.floor === 0 && inSea(player.pos.x, player.pos.z);
+
+const smooth = (u) => u * u * (3 - 2 * u);
+const arc = (u) => 16 * u * u * (1 - u) * (1 - u);
+function startUpdraft() {
+  const { x, z } = player.pos;
+  // Aim for clear ground: step the landing aside if a prop stands on it.
+  landing.set(x, 0, seaZ(x) - UPDRAFT_INLAND);
+  resolveCollision(landing, PLAYER_R * 1.5);
+  updraft.x = x;
+  updraft.z = z;
+  updraft.lift = player.pos.y;
+  updraft.length = updraft.left =
+    UPDRAFT_MIN_TIME + UPDRAFT_TIME_PER_M * landing.distanceTo(player.pos);
+  player.vel.set(0, 0, 0);
+  player.vy = 0;
+  player.dashTime = 0;
+  player.sliding = 0;
+  player.onGround = false;
+  jumpBuffer = 0;
+  footBurst(18, 0xffffff, 2.4);
+  playCue("updraft");
+}
+// Leaves and lands at rest, so there is no jolt at either end. Props still push
+// the player aside, a deck under the arc becomes the landing, and under a deck
+// the wind carries them out low.
+function rideUpdraft(dt) {
+  const { pos } = player;
+  updraft.left = Math.max(0, updraft.left - dt);
+  const u = 1 - updraft.left / updraft.length;
+  pos.x = updraft.x + (landing.x - updraft.x) * smooth(u);
+  pos.z = updraft.z + (landing.z - updraft.z) * smooth(u);
+  const height = updraft.lift * (1 - smooth(u)) + UPDRAFT_HEIGHT * arc(u);
+  body.feet = pos.y;
+  resolveCollision(pos, PLAYER_R, undefined, body);
+  pos.y = Math.max(
+    body.floor,
+    Math.min(height, body.ceiling - PLAYER_HEIGHT, pos.y + UPDRAFT_RISE * dt),
+  );
+  player.vel.set(0, 0, 0);
+  player.vy = 0;
+  if (updraft.left === 0) {
+    player.jumps = 1;
+    if (pos.y <= body.floor) {
+      player.onGround = true;
+      player.jumps = 0;
+      emit("land", { speed: 1 });
+    }
+  }
+}
+
 export function tryDash() {
-  if (S.mode !== "play" || player.dashCd > 0) return;
+  if (S.mode !== "play" || player.dashCd > 0 || updraft.left > 0) return;
   readMovement();
   if (wish.lengthSq() < 0.01)
     wish.set(Math.sin(look.yaw), 0, Math.cos(look.yaw));
@@ -126,7 +193,9 @@ function consumeJump() {
       player.vel.setLength(player.vel.length() + SLIDE_JUMP_BOOST);
       footBurst(12, 0xffdb9c, 2.5);
     }
-    player.vy = JUMP_VELOCITY;
+    const springy = overClouds();
+    player.vy = springy ? CLOUD_JUMP_VELOCITY : JUMP_VELOCITY;
+    if (springy) footBurst(14, 0xffffff, 2.2);
     player.jumps = 1;
     beep(300, 0.1, "sine", 0.05, 200);
   } else {
@@ -142,7 +211,7 @@ function consumeJump() {
   emit("jump", { double: airJump });
 }
 function tryJump() {
-  if (S.mode !== "play") return;
+  if (S.mode !== "play" || updraft.left > 0) return;
   jumpBuffer = JUMP_BUFFER_TIME;
   consumeJump();
 }
@@ -154,6 +223,7 @@ export function setDamageGuard(guard) {
 }
 function hurtPlayer(dmg) {
   if (player.hurtCd > 0 || player.dashTime > 0 || S.mode !== "play") return;
+  if (updraft.left > 0) return; // nothing can reach someone the wind is carrying
   player.hurtCd = HURT_COOLDOWN;
   if (damageGuard?.()) return;
   S.hp -= dmg;
@@ -184,8 +254,14 @@ function movePlayer(dt, dx, dz) {
     pos.z = clamp(pos.z + dz / steps, BOUNDS_MIN_Z, BOUNDS_MAX_Z);
     body.feet = pos.y;
     resolveCollision(pos, PLAYER_R, undefined, body);
-    pos.y += (player.vy - 0.5 * GRAVITY * h) * h;
-    player.vy -= GRAVITY * h;
+    // Clouds hold up a fall. Rising is unchanged, so a jump still feels crisp.
+    const floating = player.vy <= 0 && overClouds();
+    const gravity = floating ? CLOUD_FALL_GRAVITY : GRAVITY;
+    pos.y += (player.vy - 0.5 * gravity * h) * h;
+    player.vy -= gravity * h;
+    if (floating && player.vy < -CLOUD_FALL_SPEED)
+      player.vy +=
+        (-CLOUD_FALL_SPEED - player.vy) * (1 - Math.exp(-CLOUD_CATCH_RATE * h));
     if (pos.y + PLAYER_HEIGHT > body.ceiling) {
       pos.y = body.ceiling - PLAYER_HEIGHT;
       player.vy = Math.min(0, player.vy);
@@ -275,20 +351,22 @@ export function updatePlayer(dt) {
   const dashDt = Math.min(dt, player.dashTime);
   player.dashTime -= dashDt;
   player.dashCd = Math.max(0, player.dashCd - dt);
-  const tide =
-    player.oceanTime > OCEAN_GRACE &&
-    body.floor === 0 &&
-    inSea(player.pos.x, player.pos.z)
-      ? OCEAN_RETURN_SPEED * dt
-      : 0;
-  movePlayer(
-    dt,
-    dashVelocity.x * dashDt + player.vel.x * (dt - dashDt),
-    dashVelocity.z * dashDt + player.vel.z * (dt - dashDt) - tide,
-  );
+  if (updraft.left > 0) rideUpdraft(dt);
+  else
+    movePlayer(
+      dt,
+      dashVelocity.x * dashDt + player.vel.x * (dt - dashDt),
+      dashVelocity.z * dashDt + player.vel.z * (dt - dashDt),
+    );
+  const inClouds = overClouds();
+  if (inClouds && !wasInClouds && updraft.left === 0) {
+    playCue("cloud");
+    footBurst(10, 0xffffff, 1.6);
+  }
+  wasInClouds = inClouds;
   updateBalls(dt);
   player.speedNow = Math.hypot(player.vel.x, player.vel.z);
-  // Footsteps: one per stride while grounded and moving, wet in the sea.
+  // Footsteps: one per stride while grounded and moving, softer in the clouds.
   if (player.onGround && player.speedNow > 0.8 && S.mode === "play") {
     strideLeft -= player.speedNow * dt;
     if (strideLeft <= 0) {
@@ -301,9 +379,10 @@ export function updatePlayer(dt) {
   return sprint;
 }
 export function updateSurvival(dt) {
-  // solar charge (S.water = charge %): sun pools charge fast, plain beach sun trickles, saltwater shorts the gun out
-  // Keep counting the swim while hopping over open water, but not atop a deck.
-  const inOcean = body.floor === 0 && inSea(player.pos.x, player.pos.z);
+  // solar charge (S.water = charge %): sun pools charge fast, open sky trickles, on the isle or in the clouds
+  // Keep counting while hopping across the clouds, but not atop a deck.
+  const carried = updraft.left > 0;
+  const inClouds = !carried && overClouds();
   let spot;
   for (const s of sunPoolSpots) {
     const dx = player.pos.x - s.x,
@@ -318,9 +397,7 @@ export function updateSurvival(dt) {
     CHARGE_RATE_BEACH + (restTime >= CHARGE_REST_DELAY ? CHARGE_RATE_REST : 0);
   const chargeRate = spot
     ? CHARGE_RATE_SUN_POOL + (input.keys.KeyR ? CHARGE_RATE_SUN_POOL_BOOST : 0)
-    : inOcean
-      ? CHARGE_RATE_OCEAN
-      : passive * (S.perks?.solar ? SOLAR_MULT : 1);
+    : passive * (S.perks?.solar ? SOLAR_MULT : 1);
   const beforeCharge = S.water;
   S.water = clamp(S.water + chargeRate * dt, 0, MAX_CHARGE);
   if (spot && beforeCharge < MAX_CHARGE && Math.random() < 0.4) {
@@ -331,30 +408,32 @@ export function updateSurvival(dt) {
     );
     spawnP(_v3, 2, 0xffd23a, 1.1, 0.55, 1.5, 2.2);
   }
-  if (inOcean && Math.random() < 0.22) {
+  if (inClouds && Math.random() < 0.22) {
     _v3.set(
       player.pos.x + rand(-0.5, 0.5),
       0.5,
       player.pos.z + rand(-0.5, 0.5),
     );
-    spawnP(_v3, 1, 0xbae6fd, 1.4, 0.35, -2, 1.4);
+    spawnP(_v3, 1, 0xf4f0ff, 1, 0.7, 0.6, 1.8);
   }
   if (spot && input.keys.KeyR && Math.random() < 0.3)
     beep(rand(700, 1100), 0.05, "sine", 0.02);
   EL.hint.classList.toggle("show", !S.overdrive && S.water < LOW_CHARGE_HINT);
-  // 🌊 the sea heals for a short dip, then the tide carries you back to the sand. It never hurts.
-  if (inOcean) player.oceanTime += dt;
-  else
+  // The clouds heal for a short while, then an updraft carries the player home.
+  // They never hurt.
+  if (inClouds) player.oceanTime += dt;
+  else if (!carried)
     player.oceanTime = Math.max(0, player.oceanTime - dt * OCEAN_RECOVERY_RATE);
-  const over = player.oceanTime - OCEAN_GRACE;
-  if (inOcean && player.oceanTime > OCEAN_WARNING_TIME) {
+  const left = OCEAN_GRACE - player.oceanTime;
+  if (inClouds && left <= 0 && S.mode === "play") startUpdraft();
+  if (updraft.left > 0) {
     EL.ocean.classList.remove("hidden");
-    EL.ocean.textContent =
-      over > 0
-        ? "The tide is carrying you back to shore"
-        : `Healing for ${Math.max(0, -over).toFixed(1)} s`;
+    EL.ocean.textContent = "An updraft is carrying you home";
+  } else if (inClouds && player.oceanTime > OCEAN_WARNING_TIME) {
+    EL.ocean.classList.remove("hidden");
+    EL.ocean.textContent = `Healing for ${left.toFixed(1)} s`;
   } else EL.ocean.classList.add("hidden");
-  if (inOcean && over <= 0 && S.mode === "play" && S.hp < MAX_HP)
+  if (inClouds && S.mode === "play" && S.hp < MAX_HP)
     S.hp = Math.min(MAX_HP, S.hp + OCEAN_HEAL_RATE * dt);
   // slow hp regen after no hurt
   player.hurtCd -= dt;

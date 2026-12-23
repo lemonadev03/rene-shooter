@@ -343,7 +343,7 @@ export function updatePowers(dt) {
   if (novaTime > 0) expand(dt);
   if (state.mode !== "play") return;
   if (arcTime > 0) {
-    // Resolve damage on the game frame, including any lethal Gusher chain.
+    // Resolve damage on the game frame, including any lethal Sweller chain.
     if (strikePending) {
       strikePending = false;
       for (let i = 0; i < links.length; i++) {

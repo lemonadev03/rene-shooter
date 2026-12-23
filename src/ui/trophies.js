@@ -14,7 +14,7 @@ import { rush } from "../world/skyRush.js";
 import { iconEl } from "./icons.js";
 
 const badges = [
-  ["air", "shooting-star", "Air show", "Score an airborne kill"],
+  ["air", "shooting-star", "Air show", "Free a creature in midair"],
   [
     "combo",
     "fire",
@@ -22,7 +22,8 @@ const badges = [
     "Reach a " + DRIVE_INTERVAL + "× combo in Campaign",
   ],
   ["perfect", "shield-star", "Return to sender", "Land a perfect Reversal"],
-  ["clear", "waves", "Beach hero", "Finish Campaign"],
+  ["clear", "waves", "Sunrise", "Finish Campaign"],
+  ["lanterns", "lighthouse", "Lamplighter", "Light all nine lanterns"],
   [
     "endless",
     "sun",
@@ -59,7 +60,7 @@ function refresh() {
   for (const [id] of badges)
     $("badge-" + id).classList.toggle("earned", unlocked.has(id));
 }
-function award(id) {
+export function award(id) {
   if (unlocked.has(id)) return;
   unlocked.add(id);
   run.push(badges.find((b) => b[0] === id));
@@ -184,7 +185,7 @@ export function finishTrophies(won) {
   if (run.length) {
     results.append(
       iconEl("trophy", "#ffda42", 21),
-      run.map((b) => b[2]).join("  ·  "),
+      run.map((b) => b[2]).join(", "),
     );
     if (shown < run.length) playCue("trophy");
   }

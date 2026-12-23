@@ -1,17 +1,18 @@
-// Living seawater; +Z faces forward, feet at y=0. Shared load-time sculptures,
-// one physical transmission material/pass, one instanced spray draw per animal.
+// Creatures of the night; +Z faces forward, feet at y=0. Shared load-time
+// sculptures, one night-sky material, one instanced mote draw per animal.
 // update() changes transforms/morph weights only; event buffers are preallocated.
 import * as THREE from "three";
+import { air } from "../world/atmosphere.js";
 
 export const CREATURES = [
-  { name: "DROPLET", s: 1, radius: 0.58 },
-  { name: "TIDE BRUTE", s: 1.7, radius: 0.62 },
-  { name: "JETTER", s: 1.15, radius: 0.56 },
-  { name: "SURFER", s: 0.92, radius: 0.62 },
-  { name: "GUSHER", s: 1.12, radius: 0.62 },
-  { name: "PUDDLER", s: 1.3, radius: 0.78 },
-  { name: "CORAL WARDEN", s: 1.25, radius: 0.62 },
-  { name: "RAIN SHAMAN", s: 1.05, radius: 0.55 },
+  { name: "WISP", s: 1, radius: 0.58 },
+  { name: "GLOAM BRUTE", s: 1.7, radius: 0.62 },
+  { name: "SPITTER", s: 1.15, radius: 0.56 },
+  { name: "DARTER", s: 0.92, radius: 0.62 },
+  { name: "SWELLER", s: 1.12, radius: 0.62 },
+  { name: "SPLITTER", s: 1.3, radius: 0.78 },
+  { name: "SHELL WARDEN", s: 1.25, radius: 0.62 },
+  { name: "DUSK SHAMAN", s: 1.05, radius: 0.55 },
 ];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => {
@@ -60,72 +61,111 @@ ripple.magFilter = THREE.LinearFilter;
 ripple.minFilter = THREE.LinearMipmapLinearFilter;
 ripple.generateMipmaps = true;
 ripple.needsUpdate = true;
-const water = new THREE.MeshPhysicalMaterial({
-  color: 0xf3fff9,
-  roughness: 0.055,
-  metalness: 0,
-  transmission: 1,
-  ior: 1.33,
-  thickness: 0.82,
-  attenuationColor: new THREE.Color(0x91d4c3),
-  attenuationDistance: 2.4,
-  envMapIntensity: 1.5,
-  specularIntensity: 1,
-});
-water.onBeforeCompile = (shader) => {
-  shader.uniforms.wcTime = time;
-  shader.uniforms.wcRipple = { value: ripple };
-  const vary = `uniform float wcTime; attribute vec3 aWater; attribute vec4 aBoil; varying vec3 vFlow; varying vec3 vWater; varying vec3 vTint;`;
-  shader.vertexShader = vary + "\n" + shader.vertexShader;
-  // Deform after morphing: the wind-up remains a single continuous sculpture.
-  shader.vertexShader = shader.vertexShader.replace(
-    "#include <displacementmap_vertex>",
-    `
+// A body of deep dusk. Behind its surface sit two layers of stars and a
+// drifting nebula, found by following the eye's ray inward, and at its heart the
+// warm light it swallowed. `dissolve` runs 0 to 1 when a creature is set free.
+// Copies share a program per `sheer`: solid bodies hide what is behind them and
+// draw early, which costs far less than blending them over the sky.
+export function nightMaterial(dissolve = { value: 0 }, sheer = false) {
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.34,
+    metalness: 0,
+    envMapIntensity: 0.3,
+    transparent: sheer,
+  });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      wcTime: time,
+      wcRipple: { value: ripple },
+      uDissolve: dissolve,
+      uSoft: soft,
+      uDay: air.uDay,
+      uFine: air.uFine,
+      uNoise: air.uNoise,
+    });
+    const vary =
+      "uniform float wcTime,uDissolve; attribute vec3 aWater; attribute vec4 aBoil; varying vec3 vFlow; varying vec3 vWater; varying vec3 vTint; varying vec3 vInto; varying vec4 vHeart; varying float vKind;";
+    shader.vertexShader = vary + "\n" + shader.vertexShader;
+    // Deform after morphing: the wind-up remains a single continuous sculpture.
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <displacementmap_vertex>",
+      `
 #include <displacementmap_vertex>
-vFlow=transformed;vWater=aWater;
-// Pigment the water by species without splitting the shared transmission pass.
-const vec3 palette[8] = vec3[8](
-  vec3(.12,.59,1.),vec3(.08,.23,.85),vec3(.02,.95,.75),vec3(.18,.78,1.),
-  vec3(1.,.18,.12),vec3(.59,.18,1.),vec3(.09,.65,.61),vec3(.26,1.,.23)
+vFlow=transformed;vWater=aWater;vKind=aWater.z;
+int kind=int(aWater.z+.5);
+const vec3 palette[9]=vec3[9](
+  vec3(.36,.4,1.),vec3(.3,.22,1.),vec3(.08,.78,.72),vec3(.6,.46,1.),
+  vec3(1.,.3,.26),vec3(.86,.28,.92),vec3(.22,.6,.82),vec3(.42,1.,.42),vec3(.5,.52,1.)
 );
-vTint=palette[int(aWater.z)];
+// Where the swallowed light rests, and how wide it glows.
+const vec4 hearts[9]=vec4[9](
+  vec4(0.,.6,.05,.16),vec4(0.,1.45,.02,.3),vec4(0.,1.12,-.02,.2),vec4(0.,1.05,.06,.2),
+  vec4(0.,.76,0.,.27),vec4(0.,.25,0.,.2),vec4(0.,.86,-.02,.2),vec4(0.,1.14,0.,.15),vec4(0.,1.05,0.,.3)
+);
+vTint=palette[kind];vHeart=hearts[kind];
 float phase=dot(modelMatrix[3].xz,vec2(1.17,2.31));
 float wave=sin(position.y*19.+wcTime*3.8+position.z*11.+phase)*sin(position.x*17.+wcTime*1.6);
 float swell=sin(position.z*12.+position.y*9.+wcTime*2.7+phase);
 transformed+=objectNormal*(wave*.012+swell*.012)*smoothstep(.015,.22,position.y);
+if(kind==8){
+  // The Hush's veil: long folds that breathe, loosest at the hem.
+  float loose=1.-smoothstep(.0,1.5,position.y);
+  float around=atan(position.x,position.z);
+  transformed+=objectNormal*(sin(wcTime*1.1+position.y*3.2+around*3.)*.05+sin(wcTime*1.9-position.y*5.+around*7.)*.022)*(.25+loose*1.7);
+  transformed.x+=sin(wcTime*.7+position.y*2.1)*.045*loose;
+}
 float boilAge=wcTime-aBoil.w;
 transformed+=aBoil.xyz*sin(boilAge*36.)*max(0.,1.-boilAge*2.);
+// Set free: the shape loosens, swells and drifts upward.
+transformed+=objectNormal*uDissolve*(.1+.08*sin(position.y*9.+wcTime*4.));
+transformed.y+=uDissolve*uDissolve*.55;
+// The model matrix only turns and scales, so its columns undo it.
+vec3 span=cameraPosition-modelMatrix[3].xyz;
+vInto=transformed-vec3(dot(span,modelMatrix[0].xyz)/dot(modelMatrix[0].xyz,modelMatrix[0].xyz),dot(span,modelMatrix[1].xyz)/dot(modelMatrix[1].xyz,modelMatrix[1].xyz),dot(span,modelMatrix[2].xyz)/dot(modelMatrix[2].xyz,modelMatrix[2].xyz));
 `,
-  );
-  shader.fragmentShader =
-    `uniform float wcTime;uniform sampler2D wcRipple;varying vec3 vFlow;varying vec3 vWater;varying vec3 vTint;${noiseGLSL}` +
-    shader.fragmentShader;
-  shader.fragmentShader = shader.fragmentShader
-    .replace(
-      "#include <color_fragment>",
-      `
+    );
+    shader.fragmentShader =
+      `uniform float wcTime,uDissolve,uSoft,uDay,uFine;uniform sampler2D wcRipple,uNoise;varying vec3 vFlow;varying vec3 vWater;varying vec3 vTint;varying vec3 vInto;varying vec4 vHeart;varying float vKind;${noiseGLSL}
+vec3 hash3(vec3 p){p=fract(p*vec3(.1031,.103,.0973));p+=dot(p,p.yxz+33.33);return fract((p.xxy+p.yxx)*p.zyx);}
+float starLayer(vec3 p,float blur){
+  vec3 id=floor(p),h=hash3(id),q=fract(p)-.5-(h-.5)*.56;
+  float d=length(q);
+  float size=.035+.085*h.x*h.x;
+  return step(.4,h.y)*(1.-smoothstep(size*.25,size+blur,d))*(.55+.45*sin(wcTime*(1.+h.z*2.6)+h.y*40.))*size/(size+blur);
+}
+` + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <color_fragment>",
+        `
 #include <color_fragment>
-vec3 flowP=vFlow*13.+vec3(wcTime*.22,wcTime*1.35,-wcTime*.4);
-float churn=noise3(flowP),fine=texture2D(wcRipple,vFlow.xy*5.+wcTime*.03).x;
-float foam=smoothstep(.28,.66,vWater.x)*smoothstep(.45,.76,churn+fine*.16);
-diffuseColor.rgb=mix(mix(diffuseColor.rgb,vTint,.56),vec3(.92,.97,.96),foam);
+float burn=0.;
+if(uDissolve>0.){
+  // Holes open from the top down, edged with the light escaping through them.
+  float grain=noise3(vFlow*7.)*.62+noise3(vFlow*19.)*.38;
+  float line=grain+.16-uDissolve*1.24;
+  if(line<0.)discard;
+  burn=1.-smoothstep(0.,.09,line);
+}
+float foam=smoothstep(.28,.72,vWater.x);
+vec3 dusk=mix(vec3(.016,.019,.075),vTint*vec3(.07,.065,.12),.55);
+diffuseColor.rgb=mix(dusk,vTint*.2+vec3(.05,.05,.11),foam*.4)*(vKind>7.5?.35:1.);
 `,
-    )
-    .replace(
-      "#include <roughnessmap_fragment>",
-      `
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        `
 #include <roughnessmap_fragment>
-roughnessFactor=mix(roughnessFactor,.72,foam);
+roughnessFactor=mix(roughnessFactor,.6,foam);
 `,
-    )
-    .replace(
-      "#include <normal_fragment_maps>",
-      `
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `
 #include <normal_fragment_maps>
-vec2 uv1=vFlow.xz*1.8+vec2(wcTime*.027,wcTime*.049)+vFlow.y*.37;
-vec2 uv2=vFlow.zy*2.7+vec2(-wcTime*.034,wcTime*.067);
-vec4 rip1=texture2D(wcRipple,uv1),rip2=texture2D(wcRipple,uv2);
-float waterHeight=(rip1.b+rip2.b)*.028*(1.-foam*.65);
+vec2 uv1=vFlow.xz*1.1+vec2(wcTime*.017,wcTime*.029)+vFlow.y*.37;
+float waterHeight=texture2D(wcRipple,uv1).b*.016;
 vec3 surfX=dFdx(-vViewPosition),surfY=dFdy(-vViewPosition);
 vec3 rX=cross(surfY,normal),rY=cross(normal,surfX);
 float det=dot(surfX,rX);
@@ -134,41 +174,73 @@ float det=dot(surfX,rX);
 vec3 bumped=abs(det)*normal-sign(det)*(dFdx(waterHeight)*rX+dFdy(waterHeight)*rY);
 if(dot(bumped,bumped)>1e-20)normal=normalize(bumped);
 `,
-    )
-    .replace(
-      "#include <transmission_fragment>",
-      `
-#ifdef USE_TRANSMISSION
-material.transmission=transmission*(1.-foam*.98);
-material.transmissionAlpha=1.;
-// Vertex radius supplies optical path length: thin fins stay clear, thick wave absorbs teal.
-material.thickness=thickness*max(.035,vWater.y);
-material.attenuationDistance=attenuationDistance;
-material.attenuationColor=mix(attenuationColor,vTint,.54);
-vec3 pos=vWorldPosition;
-vec3 v=normalize(cameraPosition-pos);
-vec3 n=transformNormalByInverseViewMatrix(normal,viewMatrix);
-vec4 transmitted=getIBLVolumeRefraction(n,v,material.roughness,material.diffuseContribution,material.specularColorBlended,material.specularF90,pos,modelMatrix,viewMatrix,projectionMatrix,material.dispersion,material.ior,material.thickness,material.attenuationColor,material.attenuationDistance);
-material.transmissionAlpha=mix(1.,transmitted.a,material.transmission);
-totalDiffuse=mix(totalDiffuse,transmitted.rgb,material.transmission);
-// Small volume-scattering term from aerated seawater, in addition to absorption.
-totalDiffuse+=vTint*.14*(1.-exp(-material.thickness*.8))*(1.-foam);
-#endif
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `
+#include <emissivemap_fragment>
+vec3 toEye=normalize(vViewPosition);
+float facing=clamp(abs(dot(normal,toEye)),0.,1.);
+float edge=1.-facing;
+vec3 into=vInto/max(length(vInto),1e-4);
+float night=1.-uDay;
+vec3 inner=vec3(0.);
+if(uFine>.5){
+  float blur=clamp(length(fwidth(vFlow))*3.2,.0,.6);
+  vec3 q=vFlow+into*.22+vec3(wcTime*.011,-wcTime*.017,wcTime*.007);
+  float cloud=texture2D(uNoise,q.xy*.31+q.zx*.23+wcTime*.004).g;
+  float veil=texture2D(uNoise,q.zy*.47+q.xz*.29+cloud*.3).r;
+  float gas=smoothstep(.34,.86,cloud*.62+veil*.42);
+  inner+=mix(vec3(.17,.07,.42),vTint*.62,smoothstep(.3,.72,veil))*gas*(.2+.2*night);
+  float stars=starLayer((vFlow+into*.07)*8.5,blur*2.8)
+    +starLayer((vFlow+into*.36)*14.+4.7,blur*4.6);
+  inner+=mix(vec3(.72,.82,1.),vec3(1.,.86,.66),cloud)*stars*3.4;
+}else inner=vTint*.13+vec3(.05,.03,.12);
+// The nearest the eye's ray comes to the heart decides its glow.
+vec3 toHeart=vHeart.xyz-vFlow;
+float along=dot(toHeart,into);
+float miss=length(toHeart-into*along);
+float beat=.9+.1*sin(wcTime*2.3+vKind);
+float core=exp(-miss*miss/(vHeart.w*vHeart.w))*smoothstep(-.1,.12,along);
+float halo=exp(-miss*miss/(vHeart.w*vHeart.w*7.));
+inner+=vec3(1.,.56,.17)*(core*2.5+halo*.3)*beat*(vKind>7.5?.18+.4*uSoft:1.);
+inner*=.35+.65*facing;
+// A lit rim keeps each shape readable against the dark and against the sun.
+float line2=pow(edge,vKind>7.5?3.4:2.4);
+inner+=vTint*line2*(.85+.45*night)+vTint*foam*(.04+.05*night);
+inner=mix(inner,vec3(1.5,.62,.15),burn*.85)+vec3(1.,.5,.2)*uDissolve*.14;
+totalEmissiveRadiance+=inner;
 `,
-    )
-    .replace(
-      "#include <dithering_fragment>",
-      `
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `
+diffuseColor.a=mix(mix(.9,.98,edge),1.,max(core,burn));
+// The veil thins to nothing before it reaches the sand.
+if(vKind>7.5)diffuseColor.a=max(mix(.86,.97,edge)*mix(1.,smoothstep(.02,.5,vFlow.y),step(.3,vWater.y)),burn);
+#include <opaque_fragment>
+`,
+      )
+      .replace(
+        "#include <dithering_fragment>",
+        `
 #include <dithering_fragment>
-// The near-mirror sun highlight can overflow the half-float HDR target (Inf) or
-// go NaN on degenerate pixels. Bloom blurs either across the whole frame, which
-// blanks the canvas for that frame, so cap it here.
+// The sun highlight can overflow the half-float HDR target (Inf) or go NaN on
+// degenerate pixels. Bloom blurs either across the whole frame, which blanks the
+// canvas for that frame, so cap it here.
 if(any(isnan(gl_FragColor)))gl_FragColor=vec4(0.,0.,0.,1.);
 gl_FragColor.rgb=min(gl_FragColor.rgb,vec3(64.));
 `,
-    );
-};
-water.customProgramCacheKey = () => "sculpted-surf-4";
+      );
+  };
+  material.customProgramCacheKey = () => "night-body-2";
+  return material;
+}
+/** How far the Hush has let go of its sorrow, 0 to 1. Set by undertow.js. */
+export const soft = { value: 0 };
+const night = nightMaterial();
+/** The baked body of one kind, for the shape that lingers as it unravels. */
+export const bodyShape = (kind) => sculpture(kind);
 
 // All sculpting occurs once per kind. Sweeps have varying radii, flattened blades,
 // corrugated surfaces and Catmull-Rom spines; no cylinders or separate inner cores.
@@ -614,6 +686,54 @@ function sculpture(kind) {
         { flat: 0.75 },
       );
     }
+  } else if (kind === 8) {
+    // The Hush: a hooded veil in long folds, hollowed around its one eye, with a
+    // torn hem that never quite touches the sand.
+    const rings = 52,
+      around = 96;
+    const hood = [
+      0.012, 0.05, 0.1, 0.19, 0.32, 0.46, 0.56, 0.62, 0.65, 0.665, 0.68, 0.71,
+      0.78, 0.91, 1.1, 1.32, 1.56,
+    ];
+    for (let i = 0; i <= rings; i++) {
+      const v = i / rings;
+      const y = 2.78 - v * 2.74;
+      // A soft point curling back, a full hood around the face, then the train.
+      const at = v * (hood.length - 1),
+        k = Math.min(hood.length - 2, Math.floor(at));
+      const width = THREE.MathUtils.lerp(
+        hood[k],
+        hood[k + 1],
+        smooth(0, 1, at - k) * 0.35 + (at - k) * 0.65,
+      );
+      const bow = -0.42 * Math.pow(1 - v, 4) - 0.14;
+      for (let j = 0; j <= around; j++) {
+        const a = (j / around) * Math.PI * 2;
+        const sn = Math.sin(a),
+          cs = Math.cos(a);
+        const fold =
+          (Math.sin(a * 11 + Math.sin(v * 5) * 0.9) * 0.05 +
+            Math.sin(a * 19 - v * 4) * 0.022) *
+          smooth(0.2, 1, v) *
+          1.8;
+        const hollow = Math.exp(-(((y - 1.1) / 0.5) ** 2) - (sn * sn) / 0.5);
+        const r = width + fold - Math.max(0, cs) * hollow * 0.27;
+        const torn =
+          smooth(0.86, 1, v) *
+          (0.06 * Math.sin(a * 7 + 1) + 0.045 * Math.sin(a * 17));
+        point(
+          sn * r,
+          Math.max(0.03, y + torn),
+          cs * r * 0.86 + bow,
+          smooth(0.9, 1, v) * 0.4 + Math.max(0, fold) * 2.4,
+          0.4,
+        );
+        if (i < rings && j < around) {
+          const k = i * (around + 1) + j;
+          quad(k, k + around + 1, k + around + 2, k + 1);
+        }
+      }
+    }
   } else {
     sweep(
       [
@@ -714,34 +834,36 @@ function sculpture(kind) {
   });
 }
 
-const wetMaterial = new THREE.ShaderMaterial({
+// Dusk pools under each creature like a shadow with stars in it.
+const duskMaterial = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: `varying vec2 vUv;${noiseGLSL}void main(){vec2 p=vUv*2.-1.;float d=length(p);float n=noise3(vec3(p*8.,0.));float a=(1.-smoothstep(.6,1.,d+n*.13))*.28;gl_FragColor=vec4(.12,.16,.12,a);}`,
+  fragmentShader: `varying vec2 vUv;${noiseGLSL}void main(){vec2 p=vUv*2.-1.;float d=length(p);float n=noise3(vec3(p*8.,0.));float a=(1.-smoothstep(.15,1.,d+n*.2))*.62;vec2 q=p*9.;vec2 id=floor(q);float h=hash(vec3(id,3.));float star=step(.8,h)*(1.-smoothstep(.02,.16,length(fract(q)-.5)));gl_FragColor=vec4(vec3(.012,.012,.05)+vec3(.7,.75,1.)*star*.9,a);}`,
 });
 const disc = new THREE.CircleGeometry(1, 48);
 const sprayMaterial = new THREE.ShaderMaterial({
-  uniforms: { wcTime: time },
+  uniforms: { wcTime: time, uDay: air.uDay },
   transparent: true,
   depthWrite: false,
+  blending: THREE.AdditiveBlending,
   vertexShader: `uniform float wcTime;attribute vec3 aOrigin;attribute vec3 aVelocity;attribute vec4 aData;attribute float aSeed;varying vec2 vUv;varying float vAlpha;varying float vKind;varying float vSeed;
 void main(){float mode=aData.w;float age=wcTime-aData.x;float life=aData.y;bool loop=mode<3.;if(loop)age=mod(max(age,0.),life);float n=age/life;
 vec3 p=aOrigin;float alpha=step(0.,age)*(1.-step(1.,n));float size=aData.z;
-if(mode<-.5){p+=vec3(sin(wcTime*2.+aSeed)*.008,cos(wcTime*3.+aSeed)*.006,0.);alpha=.8;}
-else if(mode<.5){p+=aVelocity*age+vec3(0.,-1.7,0.)*age*age;alpha*=sin(n*3.14159);}
-else if(mode<2.5){p+=aVelocity*age+vec3(0.,mode>1.5?0.:-2.8,0.)*age*age;alpha*=1.-smoothstep(.7,1.,n);}
-else if(mode<3.5){p+=aVelocity*age+vec3(sin(age*3.+aSeed)*.12,.22*age*age,0.);size*=1.+n*3.;alpha*=smoothstep(0.,.12,n)*(1.-smoothstep(.45,1.,n))*.48;}
-else {p+=aVelocity*age+vec3(0.,-2.8,0.)*age*age;alpha*=sin(n*3.14159);}
+if(mode<-.5){p+=vec3(sin(wcTime*1.3+aSeed)*.03,cos(wcTime*1.7+aSeed)*.03,sin(wcTime+aSeed*2.)*.02);alpha=.5+.5*sin(wcTime*(1.5+fract(aSeed)*2.)+aSeed*9.);size*=.55;}
+else if(mode<1.5){p+=aVelocity*age*.55+vec3(0.,.5,0.)*age*age;alpha*=sin(n*3.14159);size*=.8;}
+else if(mode<2.5){p+=aVelocity*age;alpha*=1.-smoothstep(.7,1.,n);}
+else if(mode<3.5){p+=aVelocity*age*.8+vec3(sin(age*3.+aSeed)*.12,.3*age*age,0.);size*=.34*(1.-n*.5);alpha*=smoothstep(0.,.08,n)*(1.-n);}
+else {p+=aVelocity*age+vec3(0.,-.6,0.)*age*age;alpha*=1.-n;}
 vec4 mv=modelViewMatrix*vec4(p,1.);vec2 q=position.xy*size;
-if(mode>1.5&&mode<2.5)q.y*=6.;else if(mode>.5&&mode<1.5)q.y*=2.7;
+if(mode>1.5&&mode<2.5)q.y*=9.;
 mv.xy+=q;gl_Position=projectionMatrix*mv;vUv=uv;vAlpha=alpha;vKind=mode;vSeed=aSeed;
 }`,
-  fragmentShader: `varying vec2 vUv;varying float vAlpha;varying float vKind;varying float vSeed;
-void main(){vec2 p=(vUv-.5)*2.;float d=dot(p,p);float a=exp(-d*3.5)*(1.-smoothstep(.4,1.,d))*vAlpha;
-float grain=fract(sin(dot(floor(vUv*14.),vec2(12.98,78.23))+vSeed)*43758.5);a*=mix(.7,1.,grain);
-vec3 c=vKind<-.5?vec3(.97,1.,.98):vKind>2.5&&vKind<3.5?vec3(.9,.94,.93):mix(vec3(.56,.77,.76),vec3(.96,1.,.98),smoothstep(.9,.06,length(p+vec2(.2,.2))));
-if(a<.008)discard;gl_FragColor=vec4(c,a*.82);
+  fragmentShader: `uniform float uDay;varying vec2 vUv;varying float vAlpha;varying float vKind;varying float vSeed;
+void main(){vec2 p=(vUv-.5)*2.;float d=dot(p,p);float a=(exp(-d*3.2)*.55+exp(-d*26.)*1.6)*(1.-smoothstep(.55,1.,d))*vAlpha;
+float h=fract(vSeed*7.31);
+vec3 c=vKind>1.5&&vKind<2.5?vec3(.42,1.,.62):h>.62?vec3(1.,.78,.45):h>.3?vec3(.62,.72,1.):vec3(.85,.7,1.);
+if(a<.006)discard;gl_FragColor=vec4(c*a*(1.5+.6*uDay),1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,
@@ -847,7 +969,7 @@ function spray(G, kind, seed) {
   return { mesh, geo, origin, velocity, data, cursor: ambientCount };
 }
 
-// Opaque reef armor is sculpted separately and breaks into twelve pieces.
+// Opaque moonstone armor is sculpted separately and breaks into twelve pieces.
 let reefGeo, cloudGeo;
 const reefMaterials = [];
 export function reefMaterial(stage) {
@@ -877,12 +999,18 @@ diffuseColor.rgb*=1.-crack*${stage === 0 ? "0.0" : stage === 1 ? ".82" : ".95"};
 `,
         )
         .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+// Moonstone shell. Light leaks through the cracks as it gives way.
+totalEmissiveRadiance+=diffuseColor.rgb*.22+vec3(2.2,1.15,.35)*crack*${stage === 0 ? "0.0" : stage === 1 ? ".7" : "1."};`,
+        )
+        .replace(
           "#include <normal_fragment_maps>",
           `#include <normal_fragment_maps>
 normal=normalize(normal+vec3(sin(vReef.x*190.),cos(vReef.y*180.),sin(vReef.z*170.))*.11);`,
         );
   };
-  m.customProgramCacheKey = () => "reef-" + stage;
+  m.customProgramCacheKey = () => "moonstone-" + stage;
   return (reefMaterials[stage] = m);
 }
 export function mergeParts(parts) {
@@ -938,7 +1066,7 @@ function reef() {
       ),
     );
     g.translate((x + end.x) / 2, (y + end.y) / 2, (z + end.z) / 2);
-    parts.push({ g, color: depth ? 0xb95d3e : 0xb77f5f, id });
+    parts.push({ g, color: depth ? 0xd9a95c : 0x6d74b0, id });
     parts.push({
       g: transformed(
         new THREE.SphereGeometry(rad * 0.82, 7, 5),
@@ -947,7 +1075,7 @@ function reef() {
         end.z,
         1,
       ),
-      color: 0xbd7450,
+      color: 0xf0c987,
       id,
     });
     if (depth < 2)
@@ -1000,7 +1128,7 @@ function reef() {
         a,
         (r() - 0.5) * 0.6,
       ),
-      color: i % 3 ? 0xbeb09a : 0xc9b997,
+      color: i % 3 ? 0x4a5190 : 0x6a72b4,
       id: i,
     });
     if (i % 2 === 0)
@@ -1020,7 +1148,7 @@ function reef() {
       const b = new THREE.CylinderGeometry(0.025, 0.045, 0.045, 9, 1, true);
       parts.push({
         g: transformed(b, bx, y + 0.07, bz, 1),
-        color: 0xaba898,
+        color: 0x8d93cc,
         id: i,
       });
     }
@@ -1094,7 +1222,7 @@ function cloud() {
     g.computeVertexNormals();
     parts.push({
       g: transformed(g, x, y, z, s * 1.3, s * 0.88, s),
-      color: y > 2.53 ? 0x616b73 : 0x343f49,
+      color: y > 2.53 ? 0x7276a8 : 0x34376a,
     });
   }
   return (cloudGeo = mergeParts(parts));
@@ -1102,7 +1230,9 @@ function cloud() {
 // A pair of luminous eyes in a single draw, inset into each crest. Geometry
 // is shared within a species. All motion comes from the pose and expression.
 const faceGeo = [];
+// Lamps in the dark: bright enough to bloom a little.
 const eyeMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+eyeMaterial.color.setScalar(1.7);
 // half separation, height, depth, width, iris, angle
 const features = [
   [0.15, 0.74, 0.416, 0.127, 0xffef7d, 0.19],
@@ -1157,7 +1287,7 @@ export function createWaterCreature(kind, { scale, pooled = false } = {}) {
   group.scale.setScalar(scale === undefined ? def.s : scale);
   const pose = new THREE.Group();
   group.add(pose);
-  // Each animal owns a local hit attribute; the sculpture is baked once and the physical material stays shared.
+  // Each animal owns a local hit attribute; the sculpture is baked once and the night material stays shared.
   // Only aBoil changes per creature. Share the immutable vertex/index buffers
   // in the permanent game pool. Disposable lab models keep independent buffers.
   const bodyGeo = pooled ? new THREE.BufferGeometry() : G.geo.clone();
@@ -1173,13 +1303,13 @@ export function createWaterCreature(kind, { scale, pooled = false } = {}) {
     "aBoil",
     new THREE.BufferAttribute(hitOffsets, 4).setUsage(THREE.DynamicDrawUsage),
   );
-  const body = new THREE.Mesh(bodyGeo, water);
+  const body = new THREE.Mesh(bodyGeo, night);
   pose.add(body);
   const face = new THREE.Mesh(faceGeometry(kind), eyeMaterial);
   const [, eyeY, eyeZ] = features[kind];
   face.position.set(0, eyeY, eyeZ);
   pose.add(face);
-  const wet = new THREE.Mesh(disc, wetMaterial);
+  const wet = new THREE.Mesh(disc, duskMaterial);
   wet.rotation.x = -Math.PI / 2;
   wet.position.y = 0.009;
   wet.scale.set(
@@ -1340,29 +1470,23 @@ export function createWaterCreature(kind, { scale, pooled = false } = {}) {
     }
     if (dying) {
       deathAge += dt;
+      // Set free: the shape lifts, thins and scatters into motes.
       const d = clamp(deathAge / 1.6),
-        collapse = smooth(0.22, 0.88, d);
-      sy *= 1 - collapse * 0.97;
-      sx *= 1 + collapse * 0.7;
-      sz *= 1 + collapse * 0.7;
-      pose.position.y = 0;
-      pose.rotation.x *= 1 - collapse;
-      wet.scale.x = (kind === 5 ? 1.7 : 1.2) * (1 + collapse * 0.8);
-      wet.scale.y = (kind === 5 ? 1.35 : 1) * (1 + collapse * 0.8);
-      // Steam and collapse share the event pool. Wet stain remains after absorption.
+        lift = smooth(0.1, 1, d);
+      sy *= 1 - lift * 0.55;
+      sx *= 1 - lift * 0.94;
+      sz *= 1 - lift * 0.94;
+      pose.position.y = lift * 1.4;
+      pose.rotation.y += lift * 1.2;
+      wet.scale.multiplyScalar(Math.max(0, 1 - dt * 2.4));
       if (
         d < 0.8 &&
         Math.floor(deathAge * 25) !== Math.floor((deathAge - dt) * 25)
       )
-        burst(3, true, r() - 0.5, G.height * 0.55 * sy, (r() - 0.5) * 0.6);
-      if (d > 0.83) {
-        sx *= 1 - smooth(0.83, 1, d) * 0.65;
-        sz *= 1 - smooth(0.83, 1, d) * 0.65;
-      }
+        burst(3, true, 0, G.height * 0.5 + pose.position.y, 0);
       if (d >= 1) {
         pose.visible = false;
         dead = true;
-        particles.geo.instanceCount = particleCount;
       }
     }
     pose.scale.set(sx, Math.max(0.01, sy), sz);
@@ -1482,6 +1606,7 @@ export function createWaterCreature(kind, { scale, pooled = false } = {}) {
   }
   return {
     group,
+    body,
     face,
     radius: def.radius * (scale === undefined ? def.s : scale),
     update,

@@ -1,9 +1,9 @@
 // @ts-check
 /** Campaign order, indexed by arena. */
-export const ARENAS = ["Sunbreak Bay", "Driftwood Docks", "Neon Atoll"];
+export const ARENAS = ["Sunbreak Isle", "Driftwood Docks", "Aurora Atoll"];
 /** Arena index by wave. Index zero is unused. */
 export const WAVE_ARENA = [-1, 0, 0, 1, 1, 2];
-/** Enemy kinds in spawn order. The first Brute in the finale is The Undertow. */
+/** Enemy kinds in spawn order. The first Brute in the finale is the Hush. */
 export const LINEUPS = [
   [],
   [0, 0, 3, 0, 0, 3, 0, 0],
@@ -27,11 +27,11 @@ export const WAVE_CLEAR_CHARGE = 50;
 /** Timed encounter hints, indexed by wave. */
 export const WAVE_SUBS = [
   "",
-  "Hold fire to attack. Chain five kills for Overdrive.",
-  "Keep clear of Gushers. Jump over the Brute’s slam.",
-  "Dodge the jets. Puddlers split in two.",
-  "Take out the Rain Shaman before it heals the pack.",
-  "Jump over the rings. Dash past the jets.",
+  "Hold fire to shake the light loose from each Wisp.",
+  "Jump when the Gloam Brute slams, and give Swellers room.",
+  "Keep cover between you and a Spitter.",
+  "Free the Dusk Shaman first, before it mends the others.",
+  "Jump over the Hush’s rings and dash past its jets.",
 ];
 /** Enemy health and movement multipliers, by difficulty. */
 export const DIFFICULTIES = [
@@ -50,7 +50,7 @@ export function waveTemplate(n) {
 export function waveArena(n) {
   return n <= FINAL_WAVE ? WAVE_ARENA[n] : (n - FINAL_WAVE - 1) % ARENAS.length;
 }
-/** @param {number} n Run wave, starting at one. @param {boolean} boss Is this The Undertow? */
+/** @param {number} n Run wave, starting at one. @param {boolean} boss Is this the Hush? */
 export function enemyScaleWave(n, boss) {
   // The boss has its own base health. Cap scaling before chase speed defeats sprint.
   return Math.min(12, boss ? 1 + Math.max(0, n - FINAL_WAVE) / 3 : n);

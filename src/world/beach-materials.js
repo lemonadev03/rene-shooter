@@ -45,9 +45,8 @@ export function createBeachMaterials() {
   trackAssetTask(
     "beach-surfaces",
     (async () => {
-      const [dry, wet, weathered, planks] = await Promise.all([
+      const [dry, weathered, planks] = await Promise.all([
         maps("coast_sand_01"),
-        maps("damp_beach_sand"),
         maps("weathered_planks"),
         maps("wood_planks"),
       ]);
@@ -60,9 +59,6 @@ export function createBeachMaterials() {
       });
       sand.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, {
-          beachWet: { value: wet[0] },
-          beachWetNormal: { value: wet[1] },
-          beachWetArm: { value: wet[2] },
           beachDetail: detail,
           beachNoiseMap: { value: noise },
         });
@@ -77,7 +73,7 @@ float beachShore(float x) { return 15.1+sin(x*.11)*.7+sin(x*.037+1.7)*1.1+sin(x*
         shader.fragmentShader =
           `
 varying vec3 vBeach; varying float vBeachDistance;
-uniform sampler2D beachWet, beachWetNormal, beachWetArm, beachNoiseMap;
+uniform sampler2D beachNoiseMap;
 uniform float beachDetail;
 float beachNoise(vec2 p) { return texture2D(beachNoiseMap,(p+.5)*(1./128.)).r; }
 // Two incommensurate, rotated scales blend over metre-sized patches. All maps
@@ -91,21 +87,17 @@ vec4 beachSample(sampler2D tex, vec2 uv, float blend) {
           `
 vec2 beachUv=vec2(vBeach.x,-vBeach.z)*.24;
 float beachDistance=vBeachDistance;
-float beachMix=.5, beachMoisture=1.;
+float beachMix=.5, beachDust=1.;
+// Clouds lap over the rim and leave a pale, powdery dust on the sand.
 if(beachDistance<8.) {
   beachMix=smoothstep(.15,.85,beachNoise(vBeach.xz*.18));
-  beachMoisture=smoothstep(-3.3,-.7,beachDistance+(beachNoise(vBeach.xz*.65)-.5)*.5);
+  beachDust=smoothstep(-5.5,.6,beachDistance+(beachNoise(vBeach.xz*.35)-.5)*3.);
 }
-// At >8 m offshore the almost opaque water hides grain; avoid spending the
-// shoreline's texture budget on the deep bed, while retaining its PBR lighting.
+// Past 8 m out the clouds are opaque, so skip the grain there.
 bool beachGrain=beachDistance<8.;
-vec3 beachDry=vec3(.35,.29,.21), beachDamp=vec3(.16,.14,.11);
-if(beachGrain) {
-  beachDry=beachSample(map,beachUv,beachMix).rgb;
-  beachDamp=beachSample(beachWet,beachUv*.86,beachMix).rgb;
-}
-// Neutral cream dry grains and compacted, warmer damp sand, under the real sun.
-diffuseColor.rgb *= mix(beachDry*vec3(4.2,3.9,3.65),beachDamp*vec3(3.0,2.9,3.9),beachMoisture);
+vec3 beachDry=vec3(.35,.29,.21);
+if(beachGrain) beachDry=beachSample(map,beachUv,beachMix).rgb;
+diffuseColor.rgb *= mix(beachDry*vec3(4.2,3.9,3.65),vec3(.8,.79,.8)*(.72+beachDry.g),beachDust*.62);
 // A sparse pressed trail: alternating heel/toe depressions rather than decals.
 float trailZ=11.0+sin(vBeach.x*.11)*.8;
 vec2 foot=vec2(mod(vBeach.x+40.,.78)-.39,vBeach.z-trailZ+(mod(floor((vBeach.x+40.)/.78),2.)-.5)*.3);
@@ -117,11 +109,9 @@ diffuseColor.rgb*=1.-sole*.13;
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <roughnessmap_fragment>",
           `
-vec3 dryArm=vec3(1.,.9,0.), wetArm=vec3(1.,.4,0.);
-if(beachGrain) { dryArm=texture2D(roughnessMap,beachUv).rgb; wetArm=texture2D(beachWetArm,beachUv*.86).rgb; }
-float beachDryR=dryArm.g;
-float beachWetR=wetArm.g;
-float roughnessFactor=mix(.82+.16*beachDryR,.19+.15*beachWetR,beachMoisture);
+vec3 dryArm=vec3(1.,.9,0.);
+if(beachGrain) dryArm=texture2D(roughnessMap,beachUv).rgb;
+float roughnessFactor=.82+.16*dryArm.g;
 `,
         );
         shader.fragmentShader = shader.fragmentShader.replace(
@@ -134,8 +124,7 @@ if(beachDetail>.5) {
   vec3 fineN=texture2D(normalMap,beachUv*3.17+vec2(.27,.61)).xyz*2.-1.;
   sandN.xy+=fineN.xy*.23;
 }
-vec3 wetN=texture2D(beachWetNormal,beachUv*.86).xyz*2.-1.;
-sandN=normalize(mix(vec3(sandN.xy*.45,sandN.z),vec3(wetN.xy*.18,wetN.z),beachMoisture));
+sandN=normalize(vec3(sandN.xy*mix(.5,.22,beachDust),sandN.z));
 }
 normal=normalize(tbn*sandN);
 `,
@@ -143,12 +132,11 @@ normal=normalize(tbn*sandN);
         shader.fragmentShader = shader.fragmentShader.replace(
           "#include <aomap_fragment>",
           `
-float beachAO=mix(dryArm.r,wetArm.r,beachMoisture);
-reflectedLight.indirectDiffuse*=mix(1.,beachAO,.3);
+reflectedLight.indirectDiffuse*=mix(1.,dryArm.r,.3);
 `,
         );
       };
-      sand.customProgramCacheKey = () => "beach-world-sand-1";
+      sand.customProgramCacheKey = () => "beach-world-sand-2";
       sand.needsUpdate = true;
       for (const [material, set, repeat] of [
         [wood, weathered, [1, 2]],

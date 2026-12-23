@@ -21,9 +21,9 @@ const track = document.getElementById("loadTrack");
 const tip = document.getElementById("tip");
 const tips = [
   ["Nova", "Blast nearby enemies"],
-  ["Stasis", "Freeze monsters and incoming jets"],
+  ["Stasis", "Freeze creatures and incoming jets"],
   ["Surge", "Chain lightning through a crowd"],
-  ["Sunfall", "Earn a solar strike with aerial kills"],
+  ["Sunfall", "Free creatures in midair to earn a solar strike"],
   ["Sky Rush", "Sprint to follow the course. Jump onto high gates."],
   ["Reversal", "Block just before impact to send a wave back"],
   ["Overdrive", "Get a 5× combo for five seconds of free rapid fire"],

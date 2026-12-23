@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { startServer } from "./serve.mjs";
+import { lightBrazier, skipScene } from "./story.mjs";
 
 const backend = process.env.SMOKE_GPU || "swiftshader";
 assert.ok(
@@ -78,12 +79,15 @@ try {
     // Persistent effects must survive the loading warm-up, which stages and unstages objects.
     const missingEffects = await page.evaluate(() => {
       const scene = window.__game.scene;
-      return ["Heat Ray beam", "Heat Ray sand scorches"].filter(
+      return ["Sunbeam", "Sunbeam sand scorches"].filter(
         (name) => scene.getObjectByName(name)?.parent !== scene,
       );
     });
     assert.deepEqual(missingEffects, [], "effects missing from the scene");
     await page.locator("#playBtn").click({ timeout: 30000 });
+    // The campaign opens on a scene. Wave 1 waits for it.
+    await page.waitForFunction(() => window.__game.state.mode === "scene");
+    await skipScene(page);
     await page.evaluate(async () => {
       window.__smokeWaveState = (
         await import(new URL("src/core/state.js", location.href).href)
@@ -92,6 +96,7 @@ try {
       window.__game.state.hp = 1000000;
     });
     for (const wave of [1, 2]) {
+      if (wave > 1) await lightBrazier(page);
       await page.waitForFunction(
         (expected) => {
           const game = window.__game;

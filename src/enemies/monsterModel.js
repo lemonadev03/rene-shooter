@@ -15,24 +15,24 @@ function makeGlow(color, intensity, distance) {
 
 // Each gameplay kind maps 1:1 to the sculpted creature of the same index in
 // waterCreature.js (CREATURES uses the same names and body scales as MON).
-// The creature owns its look and animation (pose, morphs, spray, Coral armor,
+// The creature owns its look and animation (pose, morphs, spray, shell armor,
 // rain cloud); this module adds the game-facing parts: glow anchor, HP bar,
 // shadows and pooling. Stage with telegraphs and the Undertow rig visible
 // for warmup, then select the appropriate variant on spawn.
-const barBack = new THREE.PlaneGeometry(0.9, 0.11);
-const barFill = new THREE.PlaneGeometry(0.86, 0.07);
+const barBack = new THREE.PlaneGeometry(0.72, 0.045);
+const barFill = new THREE.PlaneGeometry(0.7, 0.028);
 const trackMat = new THREE.MeshBasicMaterial({
-  color: 0x071126,
+  color: 0x0f0c26,
   transparent: true,
-  opacity: 0.75,
+  opacity: 0.6,
   side: THREE.DoubleSide,
 });
 const healthMat = new THREE.MeshBasicMaterial({
-  color: 0xff5533,
+  color: 0xffd9a0,
   side: THREE.DoubleSide,
 });
 const shieldMat = new THREE.MeshBasicMaterial({
-  color: 0x44faff,
+  color: 0xb9c4ff,
   side: THREE.DoubleSide,
 });
 const ring = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2);
@@ -52,16 +52,12 @@ function createMonster(kind) {
   const s = def.s;
   const creature = createWaterCreature(kind, { pooled: true });
   const g = creature.group;
-  // The water body (physical), reef armor and rain cloud (standard) cast
-  // shadows like the old primitive parts did; the wet disc and spray do not.
+  // The body, armor and rain cloud cast shadows; the dusk pool and motes do not.
   const casters = [];
   const fx = [];
   g.traverse((node) => {
     if (!node.isMesh) return;
-    if (
-      node.material.isMeshPhysicalMaterial ||
-      node.material.isMeshStandardMaterial
-    ) {
+    if (node.material.isMeshStandardMaterial) {
       node.castShadow = true;
       casters.push(node);
     } else if (node.material.isShaderMaterial) {
@@ -75,7 +71,7 @@ function createMonster(kind) {
   });
   let glow = null;
   if (kind === 1) {
-    glow = makeGlow(0x38bdf8, 5, 7);
+    glow = makeGlow(0x7a66ff, 5, 7);
     glow.position.y = 1;
     g.add(glow);
   }
@@ -114,9 +110,11 @@ export function prepareMonster(e) {
     for (const wave of e.undertow.waves) wave.visible = false;
     for (const slot of e.undertow.marks)
       slot.mark.visible = slot.plume.visible = false;
-    e.creature.face.visible = !e.boss;
+    // The Hush wears its own shape; only the Brute's motes stay around it.
+    e.creature.face.visible = e.creature.body.visible = !e.boss;
+    e.undertow.held.uHeld.value = 1;
     const glow = e.glow.userData.glow;
-    glow.color = e.boss ? 0x3cfff4 : 0x38bdf8;
+    glow.color = e.boss ? 0x8fc2ff : 0x38bdf8;
     glow.intensity = e.boss ? 18 : 5;
     glow.distance = e.boss ? 11 : 7;
     e.g.scale.setScalar(e.s);
@@ -129,30 +127,18 @@ export function updateHealthBar(e) {
   const f = shield ? e.shieldHp / e.maxShield : e.hp / e.maxHp;
   e.hpBar.material = shield ? shieldMat : healthMat;
   e.hpBar.scale.x = f;
-  e.hpBar.position.x = -(1 - f) * 0.43;
+  e.hpBar.position.x = -(1 - f) * 0.35;
 }
 
-// On the low tier the spray/wet shader meshes, the shadow pass over the
-// sculpted bodies and the transmission pass (a second full scene render per
-// frame) are the difference between playable and not on weak GPUs (and on
-// software WebGL in CI), so creatures there keep an opaque tinted body,
-// armor and HP bar only. Applied on every acquire, since the tier can
-// change mid-run; the shared water material is only reprogrammed when the
-// tier side actually flips.
-let waterLow = null;
+// On the low tier the mote and pool draws and the shadow pass over the sculpted
+// bodies are the difference between playable and not on weak GPUs (and on
+// software WebGL in CI). The body shader reads the tier from the shared `uFine`
+// uniform and skips its stars there, so nothing recompiles when the tier moves.
+// Applied on every acquire, since the tier can change mid-run.
 function applyTier(m) {
   const low = quality.tier === "low";
   for (const node of m.fx) node.visible = !low;
   for (const node of m.casters) node.castShadow = !low;
-  if (waterLow !== low) {
-    waterLow = low;
-    const water = m.casters[0]?.material;
-    if (water?.isMeshPhysicalMaterial) {
-      water.transmission = low ? 0 : 1;
-      water.color.setHex(low ? 0x63c7bd : 0xf3fff9);
-      water.needsUpdate = true;
-    }
-  }
 }
 // Pooled monsters keep their materials and geometry for good: disposing them would
 // release compiled programs and bring back mid-play compiles. A monster's own state
@@ -160,7 +146,7 @@ function applyTier(m) {
 // every reuse, and the creature's animation state is reset with it; the pool never
 // holds more than the most that were alive at once.
 const monsterPools = MON.map(() => []);
-// Most of each kind that one wave can hold at once, counting the droplets a Puddler
+// Most of each kind that one wave can hold at once, counting the Wisps a Splitter
 // leaves behind. Derived from the wave data in waveComposition.js. Warm-up builds this
 // many up front.
 const MONSTER_POOL_SIZE = maxAliveByKind();
@@ -198,7 +184,7 @@ function acquireMonster(kind) {
   return pooled;
 }
 // Safe to call twice for one monster. Never call it while `enemies` is being
-// iterated: a Puddler's children are acquired during that loop and must not get a
+// iterated: a Splitter's children are acquired during that loop and must not get a
 // group that is still being visited.
 function releaseMonster(e) {
   const slot = monsterSlots.get(e.g);

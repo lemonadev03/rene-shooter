@@ -1,5 +1,6 @@
 import { $, clamp } from "./utils.js";
 import { state as S, input, look } from "./state.js";
+import { settings } from "./settings.js";
 
 const canvas = $("c");
 export const LOOK_SENSITIVITY = 0.0022;
@@ -28,9 +29,10 @@ export function applyLookInput(dt) {
   // Continuous turning also works in embeds without pointer lock.
   const turn = (input.keys.KeyJ ? 1 : 0) - (input.keys.KeyL ? 1 : 0);
   look.yaw += turn * 2.8 * dt;
-  look.yaw -= input.lookX * LOOK_SENSITIVITY;
+  const speed = LOOK_SENSITIVITY * settings.look;
+  look.yaw -= input.lookX * speed;
   look.pitch = clamp(
-    look.pitch - input.lookY * LOOK_SENSITIVITY,
+    look.pitch - input.lookY * speed * (settings.invert ? -1 : 1),
     -PITCH_LIMIT,
     PITCH_LIMIT,
   );
@@ -62,11 +64,12 @@ export function resetInput() {
   $("joyStick").style.transform = "translate(-50%,-50%)";
 }
 
-export function initInput({ tryJump, tryDash, setWeapon }) {
+export function initInput({ tryJump, tryDash, setWeapon, interact }) {
   addEventListener("keydown", (e) => {
     if (S.mode !== "play" || e.repeat) return;
     input.keys[e.code] = true;
     if (e.code === "KeyE") tryDash();
+    if (e.code === "KeyT") interact();
     if (e.code === "Space") {
       e.preventDefault();
       tryJump();

@@ -3,14 +3,14 @@
 // title screen and for a new run. The two sets differ on purpose (player Z and
 // the first powerup timer), so keep both.
 // Units: m, s, HP, % charge. Charge is stored as `state.water`.
-import { WEAPON_HEAT_RAY } from "./weapons.js";
+import { WEAPON_SUNBEAM } from "./weapons.js";
 
 /** Maximum and starting HP (HP). */
 export const MAX_HP = 100;
 /** Maximum and starting solar charge (% charge). */
 export const MAX_CHARGE = 100;
 /** Weapon ID selected at the title screen and at the start of a run. */
-export const START_WEAPON = WEAPON_HEAT_RAY;
+export const START_WEAPON = WEAPON_SUNBEAM;
 /** Camera vertical field of view at rest (degrees). */
 export const DEFAULT_FOV = 72;
 /** Starting camera pitch (radians, negative looks down). */
