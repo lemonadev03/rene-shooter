@@ -290,6 +290,11 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #powerGuide{gap:4px;font-size:14px;margin-top:12px}
  #guide button.primary{min-width:130px;padding:8px 24px;font-size:16px}
 }
+@media(min-width:900px) and (min-height:620px) and (max-height:860px){
+ #guide{width:min(92vw,980px);padding:28px 34px}
+ #guide .controls,#guide kbd,#powerGuide{font-size:15px}
+ #guide p,#ultimateGuide{font-size:16px}
+}
 
 /* Arcade selector and race instruments */
 #sunfall{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:var(--plate);padding:6px 14px 9px;font-size:15px;pointer-events:auto;touch-action:none}

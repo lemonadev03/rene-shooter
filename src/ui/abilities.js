@@ -89,7 +89,7 @@ export function initAbilities() {
       item.append(
         iconEl(slot.icon, slot.color, 20),
         hotkey.cloneNode(true),
-        slot.label + " · " + slot.effect,
+        slot.label + ": " + slot.effect,
       );
       $("powerGuide").append(item);
     }
