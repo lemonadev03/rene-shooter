@@ -1,6 +1,8 @@
-# Rene Shooter
+# Renae: Carry the Sun
 
 Read `~/bscale-labs/AGENTS.md` before working here if it isn't already loaded.
+
+Renae is an original character. Never give her or anyone in the game a real person's name, face, jersey number, school or life story, and never show anyone drowning or being hurt by the sea.
 
 GitHub Pages serves this Three.js beach game straight from `main`. Use native browser ES modules. There is no production build. npm supplies development tools only.
 

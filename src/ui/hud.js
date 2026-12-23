@@ -13,7 +13,6 @@ const EL = {
   hint: $("hint"),
   puStack: $("puStack"),
   ocean: $("oceanWarn"),
-  cold: $("coldVig"),
 };
 
 let _hudFrame = -9;
@@ -52,12 +51,12 @@ function setWeapon(w) {
 async function shareGame(btn, withScore) {
   const url = "https://lemonadev03.github.io/rene-shooter/";
   const text = withScore
-    ? `I scored ${S.score.toLocaleString()} on RENE SHOOTER (Wave ${S.wave}, ${S.kills} evaporated). Can you beat it?`
-    : "RENE SHOOTER — first-person beach shooter in the browser. Evaporate the water monsters.";
+    ? `I scored ${S.score.toLocaleString()} in Renae: Carry the Sun (wave ${S.wave}). Can you beat it?`
+    : "Renae: Carry the Sun, a first-person adventure in your browser.";
   try {
     if (navigator.share) {
       await navigator.share({
-        title: "RENE SHOOTER — Beach Dry-Out Showdown",
+        title: "Renae: Carry the Sun",
         text,
         url,
       });

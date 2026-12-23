@@ -201,7 +201,7 @@ export async function warmDom() {
     el.textContent = UI_GLYPHS;
   });
   reveal("endTitle", (el) => {
-    el.textContent = "WIPED OUT";
+    el.textContent = "NOT YET";
   });
   reveal("endSub", (el) => {
     el.textContent = "The water monsters took the beach.";
@@ -213,9 +213,6 @@ export async function warmDom() {
   reveal("hint", (el) => el.classList.add("show"));
   reveal("dmgVig", (el) => {
     el.style.boxShadow = "inset 0 0 120px 45px rgba(255,40,0,.55)";
-  });
-  reveal("coldVig", (el) => {
-    el.style.boxShadow = "inset 0 0 130px 45px rgba(14,116,233,.55)";
   });
   const feedItem = document.createElement("div");
   feedItem.textContent = UI_GLYPHS;

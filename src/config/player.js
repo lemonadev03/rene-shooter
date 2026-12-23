@@ -1,5 +1,5 @@
 // @ts-check
-// Player tuning: size, speeds, jumping, gravity, the ocean rip current, and
+// Player tuning: size, speeds, jumping, gravity, the returning tide, and
 // charge and HP regeneration. Units: m, m/s, m/s², s, HP, % charge.
 // Charge is stored as `state.water`.
 
@@ -9,22 +9,16 @@ export const PLAYER_R = 0.45;
 /** Height of the capsule, used for the head bump under the pier (m). */
 export const PLAYER_HEIGHT = 1.85;
 
-/** Free swimming time before the rip current starts draining HP (s). */
+/** Free swimming time before the tide carries the player back to shore (s). */
 export const OCEAN_GRACE = 4;
 /** HP healed per second while swimming inside the grace window (HP/s). */
 export const OCEAN_HEAL_RATE = 6;
-/** Time in the ocean before the heal / rip current countdown appears (s). */
+/** Time in the sea before the healing countdown appears (s). */
 export const OCEAN_WARNING_TIME = 0.3;
 /** How much faster ocean time falls back to zero on shore than it builds (unitless multiplier). */
 export const OCEAN_RECOVERY_RATE = 2;
-/** HP drained per second when the grace window has just ended (HP/s). */
-export const OCEAN_DRAIN_BASE = 3;
-/** Extra drain for each second spent past the grace window (HP/s per s). */
-export const OCEAN_DRAIN_RAMP = 1.4;
-/** Ceiling of the rip current drain (HP/s). */
-export const OCEAN_DRAIN_MAX = 14;
-/** Camera shake floor while the rip current drains HP (shake units). */
-export const OCEAN_SHAKE = 0.09;
+/** Shoreward speed of the returning tide, faster than a sprint so it always lands you (m/s). */
+export const OCEAN_RETURN_SPEED = 13;
 
 /** West walking limit (m). */
 export const BOUNDS_MIN_X = -52;

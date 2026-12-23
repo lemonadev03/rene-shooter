@@ -560,7 +560,7 @@ function beep(f, d, type = "square", vol = 0.06, slide = 0) {
   else if (f >= 195 && f <= 205 && type === "sine")
     played = playSound("stepWet", { vol: s, pitch: 0.75 }); // slide on sand
   else if (f >= 170 && f <= 270 && type === "sine")
-    played = playSound("splashSmall", { vol: s * 0.8, pitch: 0.7 }); // rip current, Sponge body
+    played = playSound("splashSmall", { vol: s * 0.8, pitch: 0.7 }); // Sponge body
   else if (f >= 130 && f <= 150 && type === "sawtooth" && slide > 0)
     played = playSound("growl", { vol: s }); // Brute windup
   else if (f >= 130 && f <= 150 && type === "sawtooth")

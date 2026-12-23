@@ -721,6 +721,44 @@ const desktopWeapons = (browser) =>
     };
     const heatNominal = 2 / HEAT_RAY_COOLDOWN;
     const spongeNominal = 2 / SPONGE_COOLDOWN;
+    // The sea heals, then carries the player home. It must never cost health.
+    await runCase(
+      group,
+      "the sea heals, never hurts and returns the player to shore",
+      async () => {
+        const swim = await page.evaluate(async () => {
+          window.__e2e.fixture();
+          const load = (name) => import(new URL(name, location.href).href);
+          const [controller, ocean, { input }] = await Promise.all([
+            load("src/player/controller.js"),
+            load("src/world/ocean.js"),
+            load("src/core/state.js"),
+          ]);
+          const { state, player } = window.__game;
+          const inSea = () => ocean.inSea(player.pos.x, player.pos.z);
+          player.pos.set(0, 0, 21);
+          state.hp = 40;
+          input.keys.KeyW = input.keys.ShiftLeft = true;
+          const started = inSea();
+          let lowest = state.hp;
+          let landed = false;
+          for (let i = 0; i < 60 * 8; i++) {
+            controller.updatePlayer(1 / 60);
+            controller.updateSurvival(1 / 60);
+            lowest = Math.min(lowest, state.hp);
+            landed ||= i > 60 * 4 && !inSea();
+          }
+          input.keys.KeyW = input.keys.ShiftLeft = false;
+          return { started, lowest, landed, hp: state.hp, mode: state.mode };
+        });
+        assert.equal(swim.started, true, "case starts in the sea");
+        assert.equal(swim.lowest, 40, "health never drops");
+        assert.ok(swim.hp >= 60, `the sea heals, got ${swim.hp}`);
+        assert.equal(swim.landed, true, "the tide lands the player");
+        assert.equal(swim.mode, "play");
+      },
+    );
+
     await runCase(group, "RS-03 empty heat ray trickles on sand", async () => {
       const { shots } = await holdFire(1, 0);
       assert.ok(shots >= 1 && shots <= 8, `${shots} shots in 2 s`);
