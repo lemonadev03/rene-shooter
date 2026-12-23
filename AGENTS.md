@@ -4,7 +4,7 @@ Read `~/bscale-labs/AGENTS.md` before working here if it isn't already loaded.
 
 Renae is an original character. Never give her or anyone in the game a real person's name, face, jersey number, school or life story, and never show anyone drowning or being hurt by the sea.
 
-GitHub Pages serves this Three.js beach game straight from `main`. Use native browser ES modules. There is no production build. npm supplies development tools only.
+Railway serves this Three.js game at https://renae-carry-the-sun.up.railway.app/ (project `renae` in the Bscale Labs workspace). Deploy with `railway up` from a clean checkout. [Dockerfile](Dockerfile) lists every file that is served, so add new top-level files there. GitHub Pages also serves `main` at the old address. Use native browser ES modules. There is no production build. npm supplies development tools only.
 
 - Keep the Three.js 0.187.0 import map identical in [index.html](index.html), [monster lab](tools/monster-lab.html) and [weapon lab](tools/weapon-lab.html). Upgrade `@types/three` with all three maps. `tsconfig.json` maps `three` and `three/addons/*` to those types.
 - Cleanup must preserve gameplay, visuals, random-call order, frame order and restarts. Compare affected behavior and both labs directly. A smoke pass alone cannot prove equivalence.

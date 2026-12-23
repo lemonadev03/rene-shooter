@@ -1,0 +1,14 @@
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	# File names carry no version, so browsers check for a newer copy each time.
+	header Cache-Control "no-cache"
+	@media path /assets/*
+	header @media Cache-Control "public, max-age=3600, stale-while-revalidate=86400"
+	file_server
+}

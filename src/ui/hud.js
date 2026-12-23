@@ -49,7 +49,7 @@ function setWeapon(w) {
 }
 // share (Web Share API with clipboard fallback)
 async function shareGame(btn, withScore) {
-  const url = "https://lemonadev03.github.io/rene-shooter/";
+  const url = new URL("./", location.href).href;
   const text = withScore
     ? `I scored ${S.score.toLocaleString()} in Renae: Carry the Sun (wave ${S.wave}). Can you beat it?`
     : "Renae: Carry the Sun, a first-person adventure in your browser.";

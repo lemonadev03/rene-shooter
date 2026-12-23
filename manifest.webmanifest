@@ -2,13 +2,13 @@
   "name": "Renae: Carry the Sun",
   "short_name": "Renae",
   "description": "Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser.",
-  "id": "/rene-shooter/",
-  "start_url": "https://lemonadev03.github.io/rene-shooter/",
-  "scope": "https://lemonadev03.github.io/rene-shooter/",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#7ed6f2",
-  "theme_color": "#0284c7",
+  "background_color": "#120f2b",
+  "theme_color": "#120f2b",
   "categories": [
     "games",
     "entertainment"

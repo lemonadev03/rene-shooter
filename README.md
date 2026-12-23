@@ -2,7 +2,7 @@
 
 ![Renae stands on a rock above a sea of clouds, facing an eclipsed sun among floating isles and hot-air balloons, with the title Renae: Carry the Sun](assets/og-renae.jpg)
 
-[Play the published game](https://lemonadev03.github.io/rene-shooter/)
+[Play the published game](https://renae-carry-the-sun.up.railway.app/)
 
 Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. Use the left and right arrow keys to switch modes and Enter to play. The trophy button lists 13 goals. The game saves story progress, trophies, scores, times, ghosts and settings locally when browser storage is available.
 
