@@ -474,6 +474,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #closing{padding-bottom:26vh}
 }
 @media(max-height:500px){
+ #closing{font-size:32px;padding-right:32vw}
  #story{--bar:min(8vh,7vw)}
  #plate{padding:10px 44px 12px 20px;bottom:calc(var(--bar) + 8px)}
  #speaker{font-size:17px;margin-bottom:2px}
