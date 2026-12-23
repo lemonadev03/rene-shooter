@@ -30,7 +30,7 @@ The game saves the last chapter you reached. Continue picks it up with the upgra
 
 Finish the story to unlock **Endless** for that run. Keep your score and both upgrades as the arenas cycle with faster spawns. Play again starts a fresh campaign.
 
-Chain five kills within the combo window to start **Overdrive**. Both blasters fire faster without using charge for five seconds. Every fifth kill in the same chain refreshes the timer. The arrow near the crosshair points to the closest offscreen enemy within eight meters and turns red when an attack is imminent.
+Chain five kills within the combo window to start **Overdrive**. Both lights work faster without using charge for five seconds. Every fifth kill in the same chain refreshes the timer. The arrow near the crosshair points to the closest offscreen enemy within eight meters and turns red when an attack is imminent.
 
 ## Controls
 
@@ -39,7 +39,7 @@ Chain five kills within the combo window to start **Overdrive**. Both blasters f
 | Move and sprint | WASD or arrows, Shift |
 | Look | Mouse, drag when unlocked, J and L to turn |
 | Fire and aim | Left and right mouse buttons |
-| Heat Ray and Sponge Burst | 1 and 2 |
+| Sunbeam and Sparks | 1 and 2 |
 | Jump | Space, again in the air for a double jump |
 | Slide | C or Ctrl while sprinting |
 | Dash through danger | E |
@@ -74,7 +74,7 @@ The 41 cases include the prologue, lanterns, the brazier, both endings, Continue
 - [The regression suite](scripts/e2e.mjs) has eight independent blocks. Use `desktop-loading`, `desktop-effects-creatures-slam`, `desktop-weapons`, `desktop-restarts` and `desktop-audio` for desktop cases, `story` for the campaign's scenes and saves, `mobile` for touch emulation and `startup` for fresh pages. It continues after a failed case, reports a pass/fail table and fails on unexpected request, page or console errors.
 - Full runs write `test-results/e2e.json`. Shards write `test-results/e2e-shard-<i>.json`. The timing weights include startup and use the median per block. The Nov 17, 2026 baseline recorded 19 cases and about 210 seconds unsharded on software WebGL.
 - Check jumping during a Brute slam, empty charge, lethal Sweller end stats, banner timing and restart state. Mobile cases RS-02 and RS-06 cover touch slots and the look gesture after restart. A buffered jump or touch-look finger must not carry over.
-- RS-10 requires every frame before Play to match the same frame drawn with the viewmodel scene hidden. Keep the Heat Ray beam and sand scorches in the scene. Show the beam while firing. Spawn all eight creature kinds through `acquireMonster` and verify the Coral Warden shield breaks.
+- RS-10 requires every frame before Play to match the same frame drawn with the viewmodel scene hidden. Keep the Sunbeam and sand scorches in the scene. Show the beam while firing. Spawn all eight creature kinds through `acquireMonster` and verify the Coral Warden shield breaks.
 - RS-11 aborts one sand texture request. The retry must enable Play without page errors or `#err` text. If every request fails, show “A game file couldn't load” and leave Play disabled.
 - [The story helpers](scripts/story.mjs) skip scenes, light the brazier and make the final choice for the suite, the smoke test and the performance script.
 - In a blank sky-blue capture, check shader output first. In [the flicker case](https://github.com/lemonadev03/rene-shooter/pull/44), bloom spread invalid values through the half-float HDR target. The transparent canvas exposed the page background with the WebGL context still intact.

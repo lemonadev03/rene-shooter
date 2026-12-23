@@ -5,10 +5,10 @@ import { startServer } from "./serve.mjs";
 import { lightBrazier, seeEnding, skipScene } from "./story.mjs";
 import { BEATS, CHAPTERS, LANTERNS, TALKS } from "../src/story/script.js";
 import {
-  HEAT_RAY_COOLDOWN,
-  HEAT_RAY_COOLDOWN_RAPID,
-  SPONGE_COOLDOWN,
-  SPONGE_COOLDOWN_RAPID,
+  SUNBEAM_COOLDOWN,
+  SUNBEAM_COOLDOWN_RAPID,
+  SPARK_COOLDOWN,
+  SPARK_COOLDOWN_RAPID,
 } from "../src/config/weapons.js";
 
 // Regression suite for fixed gameplay bugs. Each case reproduces the original
@@ -398,7 +398,7 @@ const desktopEffectsCreaturesSlam = (browser) =>
       async () => {
         const missing = await page.evaluate(() => {
           const scene = window.__game.scene;
-          return ["Heat Ray beam", "Heat Ray sand scorches"].filter(
+          return ["Sunbeam", "Sunbeam sand scorches"].filter(
             (name) => scene.getObjectByName(name)?.parent !== scene,
           );
         });
@@ -594,8 +594,8 @@ const desktopEffectsCreaturesSlam = (browser) =>
         });
         assert.equal(burst.combo, 5);
         assert.ok(burst.remaining > 4 && burst.remaining <= 5);
-        assert.deepEqual(burst.heat, [HEAT_RAY_COOLDOWN_RAPID, 12]);
-        assert.deepEqual(burst.sponge, [SPONGE_COOLDOWN_RAPID, 0]);
+        assert.deepEqual(burst.heat, [SUNBEAM_COOLDOWN_RAPID, 12]);
+        assert.deepEqual(burst.sponge, [SPARK_COOLDOWN_RAPID, 0]);
         assert.deepEqual(burst.shots, [1, 2]);
         await page.evaluate(() => {
           window.__game.state.overdrive = 0.02;
@@ -709,7 +709,7 @@ const desktopWeapons = (browser) =>
           kit.fixture();
           kit.core.state.water = water;
           kit.hud.setWeapon(weapon);
-          const beam = window.__game.scene.getObjectByName("Heat Ray beam");
+          const beam = window.__game.scene.getObjectByName("Sunbeam");
           kit.beamSeen = false;
           kit.beamTimer = setInterval(() => {
             if (beam.visible) kit.beamSeen = true;
@@ -726,8 +726,8 @@ const desktopWeapons = (browser) =>
         return { shots: kit.shots.length, beamSeen: kit.beamSeen };
       });
     };
-    const heatNominal = 2 / HEAT_RAY_COOLDOWN;
-    const spongeNominal = 2 / SPONGE_COOLDOWN;
+    const heatNominal = 2 / SUNBEAM_COOLDOWN;
+    const spongeNominal = 2 / SPARK_COOLDOWN;
     // The cloud sea holds the player up, heals, then an updraft carries them home.
     // It must never cost health or charge.
     await runCase(
@@ -874,7 +874,7 @@ const desktopWeapons = (browser) =>
       assert.ok(beamSeen, "beam never became visible");
       const inScene = await page.evaluate(
         () =>
-          window.__game.scene.getObjectByName("Heat Ray beam")?.parent ===
+          window.__game.scene.getObjectByName("Sunbeam")?.parent ===
           window.__game.scene,
       );
       assert.ok(inScene, "beam left the scene");
@@ -1327,7 +1327,7 @@ const desktopAudio = async (browser) => {
   // Recorded audio, in its own context after the shared page has closed.
   // With clip requests stalled, every sound call must play
   // the synth fallback without error; once released, every recorded sound
-  // must load and play, ambience must start, and sustained Heat Ray fire
+  // must load and play, ambience must start, and sustained Sunbeam fire
   // must never exceed the per-sound voice caps.
   await runCase(
     group,
@@ -1431,7 +1431,7 @@ const desktopAudio = async (browser) => {
             }
             if (!played) silent.push(name);
           }
-          // Sustained fire: 60 synchronous Heat Ray shots must respect caps.
+          // Sustained fire: 60 synchronous Sunbeam shots must respect caps.
           for (let i = 0; i < 60; i++) audio.noiseHit(0.035, 0.025, 1500);
           const peak = audio.audioDebug();
           return {
@@ -1885,7 +1885,7 @@ const mobileGroup = async (browser) => {
     // RS-02: tapping a weapon slot selects it, without looking around or firing.
     await runCase(
       group,
-      "RS-02 tapping the Sponge slot selects it",
+      "RS-02 tapping the Sparks slot selects it",
       async () => {
         await page.evaluate(() => window.__e2e.fixture());
         const slot = (index) =>
@@ -1924,7 +1924,7 @@ const mobileGroup = async (browser) => {
         await page.touchscreen.tap(heat.x, heat.y);
         await waitGameTime(page, 0.3);
         const afterHeat = await snapshot();
-        assert.equal(afterHeat.weapon, 1, "Heat Ray not selected again");
+        assert.equal(afterHeat.weapon, 1, "Sunbeam not selected again");
         for (const after of [afterSponge, afterHeat]) {
           assert.equal(after.yaw, before.yaw, "tap moved the camera");
           assert.equal(after.pitch, before.pitch, "tap moved the camera");

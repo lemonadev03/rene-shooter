@@ -322,42 +322,52 @@ function lantern() {
   group.add(fire, halo);
   return { group, halo, fire };
 }
-/** The body of Renae's lantern-blaster. The barrel points down the forearm. */
-function blaster() {
-  const tan = 0xb98346;
-  const navy = 0x1d2a57;
-  const body = new THREE.Group();
-  body.add(
+/** The lamplighter's crook, held at the grip. The lantern hangs here on rounds. */
+function crook() {
+  const group = new THREE.Group();
+  const brass = 0xc98a35;
+  group.add(
     sculpt([
-      part(block(0.088, 0.36, 0.1), tan, { p: [0, -0.1, 0.055] }),
-      part(block(0.096, 0.2, 0.03), navy, { p: [0, -0.06, 0.115] }),
-      part(block(0.05, 0.15, 0.085), blend(tan, 0x3b2310, 0.4), {
-        p: [0, 0.14, 0.03],
-      }),
-      part(block(0.032, 0.05, 0.11), 0x2a211e, { p: [0, -0.012, -0.01] }),
-      part(block(0.032, 0.045, 0.1), 0x2a211e, {
-        p: [0, -0.2, -0.03],
-      }),
+      part(
+        limb(
+          [
+            [0.012, -0.84, 0],
+            [-0.006, -0.3, 0.006],
+            [0.004, 0.2, 0],
+            [0, 0.56, 0],
+          ],
+          [0.017, 0.0165, 0.0155, 0.014],
+          9,
+          16,
+        ),
+        0x6b4429,
+      ),
+      part(drum(0.0205, 0.0205, 0.15, 10), 0xb2541f),
     ]),
     sculpt(
       [
-        part(drum(0.052, 0.045, 0.1), 0x33394f, { p: [0, -0.33, 0.055] }),
-        part(hoop(0.05, 0.011), 0xe07b2c, {
-          p: [0, -0.383, 0.055],
-          r: [PI / 2, 0, 0],
-        }),
-        part(hoop(0.049, 0.008), 0xe0a23c, {
-          p: [0, -0.3, 0.055],
-          r: [PI / 2, 0, 0],
-        }),
-        part(drum(0.02, 0.02, 0.15), 0x3b4159, {
-          p: [0, -0.16, 0.135],
-        }),
+        part(
+          limb(
+            [
+              [0, 0.54, 0],
+              [0.002, 0.68, 0],
+              [0.05, 0.79, 0],
+              [0.13, 0.8, 0],
+              [0.178, 0.735, 0],
+              [0.158, 0.675, 0],
+            ],
+            [0.015, 0.0135, 0.012, 0.0105, 0.009, 0.006],
+            9,
+            26,
+          ),
+          brass,
+        ),
+        part(drum(0.0195, 0.021, 0.04, 12), brass, { p: [0, 0.55, 0] }),
       ],
       metal,
     ),
   );
-  return body;
+  return group;
 }
 
 /**
@@ -746,8 +756,8 @@ export function sculptRenae() {
     }),
   };
   chest.add(arms.left.shoulder, arms.right.shoulder);
-  const gun = blaster();
-  arms.right.hand.add(gun);
+  const staff = crook();
+  arms.right.hand.add(staff);
   const lamp = lantern();
   const figure = actor({
     root,
@@ -806,6 +816,11 @@ export function sculptRenae() {
     arms.left.hand.getWorldQuaternion(upright).invert();
     swing.setFromAxisAngle(axis, Math.sin(t * 2.1) * 0.07 * figure.breeze);
     lamp.group.quaternion.copy(upright).multiply(swing);
+    // The crook stands straight whatever her arm is doing.
+    arms.right.hand.updateWorldMatrix(true, false);
+    staff.quaternion
+      .copy(arms.right.hand.getWorldQuaternion(upright).invert())
+      .multiply(root.quaternion);
   };
   figure.height = 1.7;
   return figure;

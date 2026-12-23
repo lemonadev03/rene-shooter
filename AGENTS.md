@@ -32,9 +32,9 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 ## Startup
 
 - Preload exactly the modules reachable from `src/main.js` plus pinned `three.core.js` with `modulepreload` in `index.html`. Add a preload for each startup HDR, GLB and texture. Remove unused hints. `npm run check` requires matching files and loaders.
-- Match destinations and modes to avoid double downloads. Put `loadHDR`, `loadGLTF` and bitmap `loadTexture` assets in `fetch-preloads` JSON. Inject `as="fetch" crossorigin` outside WebKit only. Use static `<link rel="preload" as="image" crossorigin>` for `THREE.TextureLoader` weapon textures.
+- Match destinations and modes to avoid double downloads. Put `loadHDR`, `loadGLTF` and bitmap `loadTexture` assets in `fetch-preloads` JSON. Inject `as="fetch" crossorigin` outside WebKit only.
 - Decode off-thread with `ImageBitmapLoader` (`imageOrientation: "flipY"`, `premultiplyAlpha: "none"`, `colorSpaceConversion: "none"`). Keep the `TextureLoader` fallback where unsupported (Safari before 17, Firefox before 98).
-- Wrap every startup load in `trackAssetTask` in [assets.js](src/core/assets.js) so `assetsReady` cannot resolve between attempts. Allow three attempts, waiting 300 ms then 1 s. Only final failures and rejected groups reach `failures` and the error UI. The separate manager in `src/weapons/solarSoakerHD.js` follows the same retry policy.
+- Wrap every startup load in `trackAssetTask` in [assets.js](src/core/assets.js) so `assetsReady` cannot resolve between attempts. Allow three attempts, waiting 300 ms then 1 s. Only final failures and rejected groups reach `failures` and the error UI. 
 
 ## Game modes
 

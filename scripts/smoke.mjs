@@ -79,7 +79,7 @@ try {
     // Persistent effects must survive the loading warm-up, which stages and unstages objects.
     const missingEffects = await page.evaluate(() => {
       const scene = window.__game.scene;
-      return ["Heat Ray beam", "Heat Ray sand scorches"].filter(
+      return ["Sunbeam", "Sunbeam sand scorches"].filter(
         (name) => scene.getObjectByName(name)?.parent !== scene,
       );
     });

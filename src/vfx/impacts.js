@@ -33,7 +33,7 @@ const material = new THREE.ShaderMaterial({
   toneMapped: false,
 });
 const marks = new THREE.InstancedMesh(geometry, material, MAX);
-marks.name = "Heat Ray sand scorches";
+marks.name = "Sunbeam sand scorches";
 marks.frustumCulled = false;
 marks.visible = false;
 marks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

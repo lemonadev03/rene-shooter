@@ -788,7 +788,7 @@ function noiseHit(d = 0.18, vol = 0.12, fc = 2500) {
   const s = scale(vol);
   let played = false;
   if (d < 0.04 && fc >= 1400) {
-    // Heat Ray per shot: welding crackle with sizzle layered over it
+    // Sunbeam per shot: welding crackle with sizzle layered over it
     played = playSound("weld", { vol: s });
     played = playSound("sizzle", { vol: s * 0.8 }) || played;
   } else if (d <= 0.05 && fc >= 1400)
@@ -812,7 +812,7 @@ function noiseHit(d = 0.18, vol = 0.12, fc = 2500) {
   if (!played) synthNoise(d, vol, fc);
 }
 
-// Heat Ray hum: one continuous layered loop while the beam is on. Retriggering a
+// Sunbeam hum: one continuous layered loop while the beam is on. Retriggering a
 // clip per shot (18 a second, voice-capped, ducking the ambience each time) gave
 // an uneven chug that read like a train.
 const RAY_LAYERS = [
@@ -824,7 +824,7 @@ const RAY_FADE_IN = 0.04;
 const RAY_FADE_OUT = 0.09;
 let rayLoop = null;
 /** @param {boolean} on @returns {boolean} whether the loop is playing */
-function setHeatRayLoop(on) {
+function setSunbeamLoop(on) {
   if (!AC || AC.state !== "running" || !sfxBus) return false;
   const t = AC.currentTime;
   if (on) {
@@ -908,6 +908,6 @@ export {
   noiseHit,
   playSound,
   stepSound,
-  setHeatRayLoop,
+  setSunbeamLoop,
   audioDebug,
 };

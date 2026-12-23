@@ -13,7 +13,7 @@ import {
   acquirePowerup,
   releasePowerup,
 } from "./ui/powerups.js";
-import { heatBeamMesh } from "./vfx/beam.js";
+import { sunbeamMesh } from "./vfx/beam.js";
 import { reefMaterial } from "./enemies/waterCreature.js";
 import { scorchMarksMesh } from "./vfx/impacts.js";
 import { iconEl } from "./ui/icons.js";
@@ -82,13 +82,13 @@ export function stageWarmup() {
   // until first use), so they are only shown here, not staged: unstaging removes objects.
   // r187 does not invalidate a shared material on vertex-normal presence alone.
   // Make the real G-buffer draw select the beam's no-normal program explicitly.
-  const beamBeforeRender = heatBeamMesh.onBeforeRender;
-  heatBeamMesh.onBeforeRender = function (...args) {
+  const beamBeforeRender = sunbeamMesh.onBeforeRender;
+  sunbeamMesh.onBeforeRender = function (...args) {
     beamBeforeRender.apply(this, args);
     const material = args[4];
     if (material.isMeshNormalMaterial) material.needsUpdate = true;
   };
-  const effects = [heatBeamMesh, scorchMarksMesh];
+  const effects = [sunbeamMesh, scorchMarksMesh];
   const hidden = effects.map((mesh) => mesh.visible);
   for (const mesh of effects) mesh.visible = true;
   const unstageStory = warmStory();
@@ -110,7 +110,7 @@ export function stageWarmup() {
       mesh.position.y = 0;
       mesh.frustumCulled = true;
     }
-    heatBeamMesh.onBeforeRender = beamBeforeRender;
+    sunbeamMesh.onBeforeRender = beamBeforeRender;
     effects.forEach((mesh, i) => {
       mesh.visible = hidden[i];
     });

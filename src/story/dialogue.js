@@ -1,5 +1,6 @@
 import { $ } from "../core/utils.js";
 import { speak, playCue } from "../core/audio.js";
+import { emberPulse } from "../weapons/lantern.js";
 import { CAST, CHAPTERS, CLOSING } from "./script.js";
 import {
   CARD_TIMES,
@@ -69,6 +70,11 @@ export function* fadeOut() {
  * Type a line into an element. The rest of the line is there but unseen, so
  * words never jump to the next row as they appear.
  */
+// Ember flickers in the lantern as she talks.
+function voice(who) {
+  speak(who);
+  if (who === "ember") emberPulse(0.32);
+}
 function typewriter(el) {
   const typed = el.firstElementChild;
   const rest = el.lastElementChild;
@@ -88,7 +94,7 @@ function typewriter(el) {
       budget = count = letters = 0;
       if (reduced.matches) {
         count = line.length;
-        if (who) speak(who);
+        if (who) voice(who);
       }
       draw();
     },
@@ -107,7 +113,7 @@ function typewriter(el) {
         budget--;
         const char = text[count++];
         if (/[\p{L}\p{N}]/u.test(char) && speaker && letters++ % SYLLABLE === 0)
-          speak(speaker);
+          voice(speaker);
         const next = text[count];
         if (TYPE_PAUSE[char] && (next === " " || next === undefined))
           budget -= TYPE_PAUSE[char] * TYPE_RATE;

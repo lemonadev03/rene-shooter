@@ -4,10 +4,10 @@ import { MON } from "../src/config/monsters.js";
 import { PU_TYPES } from "../src/config/powerups.js";
 import { MAX_CHARGE } from "../src/config/session.js";
 import {
-  HEAT_RAY_COST,
-  HEAT_RAY_COST_RAPID,
-  SPONGE_COST,
-  SPONGE_COST_RAPID,
+  SUNBEAM_COST,
+  SUNBEAM_COST_RAPID,
+  SPARK_COST,
+  SPARK_COST_RAPID,
 } from "../src/config/weapons.js";
 import { FINAL_WAVE, WAVE_SUBS } from "../src/config/waves.js";
 
@@ -27,10 +27,10 @@ test("MON has 8 kinds with positive stats and one shielded kind", () => {
 
 test("shot costs never exceed the charge cap", () => {
   for (const cost of [
-    HEAT_RAY_COST,
-    HEAT_RAY_COST_RAPID,
-    SPONGE_COST,
-    SPONGE_COST_RAPID,
+    SUNBEAM_COST,
+    SUNBEAM_COST_RAPID,
+    SPARK_COST,
+    SPARK_COST_RAPID,
   ]) {
     assert.ok(cost <= MAX_CHARGE);
   }

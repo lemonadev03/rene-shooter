@@ -1,7 +1,7 @@
 import { $ } from "../core/utils.js";
 import { state, enemies, waveState } from "../core/state.js";
 import { resetInput } from "../core/input.js";
-import { playCue, setHeatRayLoop, setMood } from "../core/audio.js";
+import { playCue, setSunbeamLoop, setMood } from "../core/audio.js";
 import { setDaybreak } from "../world/daybreak.js";
 import { FINAL_WAVE, WAVE_ARENA } from "../config/waves.js";
 import { waveCount } from "../enemies/waveComposition.js";
@@ -160,7 +160,7 @@ export function resetStory(newRun = false) {
 function begin(performance, done) {
   state.mode = "scene";
   resetInput();
-  setHeatRayLoop(false);
+  setSunbeamLoop(false);
   document.exitPointerLock?.();
   openStoryScreen();
   skipped = false;

@@ -28,7 +28,7 @@ import {
 import {
   ac,
   initAudio,
-  setHeatRayLoop,
+  setSunbeamLoop,
   setMood,
   updateAudio,
   playCue,
@@ -186,7 +186,7 @@ function endRun(won) {
   if (!won || !story) playCue(won ? "win" : "loss");
   if (won && !story) screenFX("win");
   if (!won) setMood("title", 0.3);
-  setHeatRayLoop(false);
+  setSunbeamLoop(false);
   resetWaves();
   resetInput();
   document.exitPointerLock?.();
@@ -218,7 +218,7 @@ function pause() {
   updateAudio(0);
   pauseWaveTimers();
   resetInput();
-  setHeatRayLoop(false);
+  setSunbeamLoop(false);
   document.exitPointerLock?.();
   showLoadout();
   $("hud").classList.add("hidden");
@@ -238,7 +238,7 @@ function clearArena(newRun = false) {
   resetBreaker();
   resetBonuses(newRun);
   updateFlank(true);
-  setHeatRayLoop(false);
+  setSunbeamLoop(false);
   resetWaves();
   resetInput();
   resetController();
@@ -447,7 +447,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     if (state.mode === "play") {
       pauseWaveTimers();
-      setHeatRayLoop(false);
+      setSunbeamLoop(false);
       resetInput();
     }
   } else if (state.mode === "play") {
