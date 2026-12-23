@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -63,7 +63,7 @@ jobs:
       - name: Gameplay regression suite with software WebGL
         env:
           E2E_GPU: swiftshader
-          E2E_SHARD: ${{ matrix.shard }}/3
+          E2E_SHARD: ${{ matrix.shard }}/4
         run: npm run e2e
       - uses: actions/upload-artifact@v6
         if: always()

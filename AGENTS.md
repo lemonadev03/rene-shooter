@@ -25,9 +25,9 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 - `npm run typecheck` checks types without emitting files (`tsc --noEmit`). Coverage is limited to [tsconfig.json](tsconfig.json) `include`. To opt a file in, add `// @ts-check` and JSDoc types, then add it to that list.
 - `npm test` runs `test/*.test.mjs`. Tests import only `src/config/*`, `src/enemies/waveComposition.js` and the story's `config`, `progress`, `scenes` and `script` modules. Keep them loadable in plain Node without the DOM or `three`.
 - `npm run smoke` plays waves 1 and 2 and fails on page or console errors or `#err` text. Smoke and e2e default to software WebGL. On a Mac use `SMOKE_GPU=metal npm run smoke` or `E2E_GPU=metal npm run e2e` for the GPU.
-- `npm run e2e` runs every block in order. `E2E_QUALITY` defaults to `low`. `E2E_SHARD=i/n` runs only one shard. `E2E_SHARD=1/3 node scripts/e2e.mjs --list` previews the split without a browser.
+- `npm run e2e` runs every block in order. `E2E_QUALITY` defaults to `low`. `E2E_SHARD=i/n` runs only one shard. `E2E_SHARD=1/4 node scripts/e2e.mjs --list` previews the split without a browser.
 - Add a named case to [e2e.mjs](scripts/e2e.mjs) for each gameplay fix. Drive real Playwright input, module functions, `state`, `input`, `look` and `window.__game`. Each block owns its contexts and pages. Keep dependent cases together (RS-04, RS-07 and RS-05 in `desktop-restarts`, all of `story`).
-- To rebalance, download CI `e2e-results-*` artifacts into `test-results/`, run `npm run e2e:timings` and commit [the weights](scripts/e2e-timings.json). [CI](.github/workflows/checks.yml) runs static checks, smoke and three isolated shards in parallel.
+- To rebalance, download CI `e2e-results-*` artifacts into `test-results/`, run `npm run e2e:timings` and commit [the weights](scripts/e2e-timings.json). [CI](.github/workflows/checks.yml) runs static checks, smoke and four isolated shards in parallel.
 - `npm run perf [-- --runs 3 --q high --json out.json --url <deployed base URL>]` runs locally on the Mac GPU, outside CI. See [regression cases and measurements](README.md#browser-checks).
 
 ## Startup

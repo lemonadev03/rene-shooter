@@ -1,11 +1,11 @@
 {
-  "desktop-loading": 50976,
-  "desktop-effects-creatures-slam": 104793,
-  "desktop-weapons": 189884,
-  "desktop-restarts": 62430,
-  "desktop-audio": 27680,
-  "desktop-controls": 40000,
-  "story": 90000,
-  "mobile": 30928,
-  "startup": 30338
+  "desktop-loading": 59786,
+  "desktop-effects-creatures-slam": 75338,
+  "desktop-weapons": 77485,
+  "desktop-restarts": 227925,
+  "desktop-audio": 33675,
+  "desktop-controls": 77041,
+  "story": 360000,
+  "mobile": 54924,
+  "startup": 32745
 }
