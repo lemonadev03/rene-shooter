@@ -4,6 +4,7 @@ import { loadGLTF, trackAssetTask } from "../core/assets.js";
 import { addBox } from "../core/collision.js";
 import { quality } from "../core/quality.js";
 import { shoreZ, bedY } from "./ocean.js";
+import { air } from "./atmosphere.js";
 
 const batches = [];
 const footprints = [];
@@ -154,32 +155,31 @@ export function initScatter() {
             // The staged leaf atlases have black RGB outside the leaves instead
             // of an alpha channel. Restore the cutout before alpha testing.
             material.onBeforeCompile = (shader) => {
+              // Wind crosses the isle in slow gusts; roots hold still.
+              shader.uniforms.uAirTime = air.uAirTime;
+              shader.vertexShader =
+                "uniform float uAirTime;\n" +
+                shader.vertexShader.replace(
+                  "#include <project_vertex>",
+                  `vec3 root=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+float reach=length(instanceMatrix[1].xyz)*transformed.y;
+float gust=.55+.45*sin(uAirTime*.55-root.x*.09-root.z*.05);
+float sway=sin(uAirTime*2.1+root.x*.8+root.z*.6)+.45*sin(uAirTime*5.3+root.z*2.1+position.x*4.);
+transformed.x+=sway*gust*reach*${id.includes("tree") ? ".012" : ".07"}*transformed.y/max(length(instanceMatrix[0].xyz),.05);
+#include <project_vertex>`,
+                );
               shader.fragmentShader = shader.fragmentShader.replace(
                 "#include <map_fragment>",
                 "#include <map_fragment>\ndiffuseColor.a*=smoothstep(.015,.06,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));diffuseColor.rgb*=vec3(1.15,1.35,1.05);",
               );
             };
-            material.customProgramCacheKey = () => "beach-leaf-cutout-1";
+            material.customProgramCacheKey = () =>
+              id.includes("tree") ? "beach-leaf-tree-2" : "beach-leaf-cutout-2";
             material.emissiveMap = material.map;
             material.emissive.setRGB(0.08, 0.12, 0.04);
           }
           if (rock) {
             material.color.multiplyScalar(0.78);
-            material.onBeforeCompile = (shader) => {
-              shader.vertexShader =
-                "varying vec3 vRockWorld;\n" + shader.vertexShader;
-              shader.vertexShader = shader.vertexShader.replace(
-                "#include <project_vertex>",
-                "#include <project_vertex>\nvRockWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;",
-              );
-              shader.fragmentShader =
-                "varying vec3 vRockWorld;\n" + shader.fragmentShader;
-              shader.fragmentShader = shader.fragmentShader.replace(
-                "#include <roughnessmap_fragment>",
-                "#include <roughnessmap_fragment>\nfloat rockWet=1.-smoothstep(.05,.85,vRockWorld.y);roughnessFactor=mix(roughnessFactor,.27,rockWet);diffuseColor.rgb*=mix(1.,.48,rockWet);",
-              );
-            };
-            material.customProgramCacheKey = () => "beach-wet-rock-1";
           }
           const mesh = new THREE.InstancedMesh(
             geometry,

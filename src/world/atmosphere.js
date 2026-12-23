@@ -46,19 +46,19 @@ const looks = [
     direction: [-0.27, 0.27, 1],
     uZenith: [0.0065, 0.014, 0.052, 0.045, 0.1, 0.3, 0.085, 0.25, 0.62],
     uMid: [0.018, 0.045, 0.13, 0.27, 0.27, 0.48, 0.36, 0.52, 0.74],
-    uHorizon: [0.06, 0.12, 0.25, 1.05, 0.52, 0.42, 1.5, 0.94, 0.52],
-    uGlow: [0.42, 0.6, 1, 2.3, 1.05, 0.5, 2.9, 1.55, 0.55],
+    uHorizon: [0.06, 0.12, 0.25, 1.05, 0.52, 0.42, 1.32, 0.76, 0.38],
+    uGlow: [0.42, 0.6, 1, 2.3, 1.05, 0.5, 2.3, 1.12, 0.36],
     uSunLight: [0.36, 0.54, 1, 1, 0.6, 0.4, 1, 0.76, 0.47],
-    uCloudLit: [0.2, 0.3, 0.52, 1.25, 0.76, 0.62, 1.7, 1.24, 0.82],
-    uCloudShade: [0.02, 0.036, 0.095, 0.17, 0.17, 0.34, 0.34, 0.36, 0.55],
-    shadowTint: [0.93, 0.99, 1.1, 0.99, 0.98, 1.05, 0.98, 1, 1.04],
-    highTint: [0.97, 1, 1.05, 1.03, 1, 0.97, 1.03, 1.005, 0.95],
-    fog: [0.045, 0.09, 0.19, 0.6, 0.4, 0.42, 1.05, 0.88, 0.7],
+    uCloudLit: [0.2, 0.3, 0.52, 1.25, 0.76, 0.62, 1.8, 1.4, 1.02],
+    uCloudShade: [0.02, 0.036, 0.095, 0.17, 0.17, 0.34, 0.27, 0.29, 0.5],
+    shadowTint: [0.8, 0.95, 1.2, 0.99, 0.98, 1.05, 0.98, 1, 1.04],
+    highTint: [0.93, 0.99, 1.07, 1.03, 1, 0.97, 1.03, 1.005, 0.95],
+    fog: [0.045, 0.09, 0.19, 0.6, 0.4, 0.42, 0.86, 0.66, 0.5],
     sun: [1.55, 2.5, 4.5],
     environment: [0.13, 0.2, 0.32],
     density: [0.0045, 0.0045, 0.0032],
     uAurora: [0, 0, 0],
-    shafts: [0.1, 0.5, 0.62],
+    shafts: [0.1, 0.4, 0.3],
   },
   {
     // Driftwood Docks: indigo, wine, blazing dusk.
@@ -70,14 +70,14 @@ const looks = [
     uSunLight: [0.44, 0.53, 1, 1, 0.47, 0.27, 1, 0.42, 0.15],
     uCloudLit: [0.24, 0.27, 0.47, 1.3, 0.5, 0.4, 2.6, 0.98, 0.45],
     uCloudShade: [0.026, 0.03, 0.09, 0.15, 0.08, 0.22, 0.36, 0.14, 0.3],
-    shadowTint: [0.97, 0.97, 1.1, 1.01, 0.96, 1.07, 1.01, 0.96, 1.08],
+    shadowTint: [0.85, 0.92, 1.2, 1.01, 0.96, 1.07, 1.01, 0.96, 1.08],
     highTint: [0.98, 0.99, 1.05, 1.04, 0.99, 0.97, 1.05, 0.99, 0.94],
     fog: [0.06, 0.065, 0.16, 0.55, 0.24, 0.28, 1.25, 0.5, 0.3],
     sun: [1.5, 2.9, 5.4],
     environment: [0.13, 0.17, 0.24],
     density: [0.005, 0.0055, 0.0055],
     uAurora: [0, 0, 0],
-    shafts: [0.1, 0.55, 0.7],
+    shafts: [0.1, 0.45, 0.42],
   },
   {
     // Aurora Atoll: deep teal night, aurora, then the first dawn under it.
@@ -89,17 +89,19 @@ const looks = [
     uSunLight: [0.32, 0.62, 1, 0.72, 0.6, 0.85, 1, 0.61, 0.43],
     uCloudLit: [0.13, 0.27, 0.4, 0.6, 0.5, 0.66, 1.75, 1.08, 0.94],
     uCloudShade: [0.014, 0.034, 0.075, 0.065, 0.085, 0.19, 0.2, 0.22, 0.42],
-    shadowTint: [0.92, 1.01, 1.08, 0.97, 0.99, 1.07, 1, 0.98, 1.06],
-    highTint: [0.96, 1.01, 1.03, 1, 1, 1.02, 1.04, 1, 0.98],
+    shadowTint: [0.78, 0.98, 1.17, 0.97, 0.99, 1.07, 1, 0.98, 1.06],
+    highTint: [0.92, 1.01, 1.05, 1, 1, 1.02, 1.04, 1, 0.98],
     fog: [0.022, 0.065, 0.12, 0.17, 0.17, 0.28, 0.75, 0.48, 0.48],
     sun: [1.45, 1.9, 3.7],
     environment: [0.13, 0.16, 0.26],
     density: [0.0045, 0.0045, 0.004],
     uAurora: [0.55, 1, 0.8],
-    shafts: [0.1, 0.35, 0.6],
+    shafts: [0.1, 0.35, 0.45],
   },
 ];
-const colors = Object.keys(looks[0]).filter((key) => looks[0][key].length === 9);
+const colors = Object.keys(looks[0]).filter(
+  (key) => looks[0][key].length === 9,
+);
 const numbers = ["sun", "environment", "density", "shafts"];
 
 /** Set the arena without moving time. @param {number} index */
@@ -133,7 +135,7 @@ export function updateAir(dt) {
       look[key][half] + (look[key][half + 1] - look[key][half]) * mix;
   air.uAurora.value =
     look.uAurora[half] + (look.uAurora[half + 1] - look.uAurora[half]) * mix;
-  ambience.saturation = 1 + 0.1 * day;
+  ambience.saturation = 0.94 + 0.28 * day;
 }
 
 // Tileable noise, baked once. R: rounded cloud billows. G: smooth drift.
@@ -193,7 +195,8 @@ function bakeNoise() {
       const d = grids.map(([g, c]) => domes(g, c, u, v));
       const s = grids.map(([g, c]) => smooth(g, c, u, v));
       data[i] = 255 * (0.58 * d[0] + 0.28 * d[1] + 0.14 * d[2]);
-      data[i + 1] = 255 * (0.5 * s[0] + 0.28 * s[1] + 0.14 * s[2] + 0.08 * s[3]);
+      data[i + 1] =
+        255 * (0.5 * s[0] + 0.28 * s[1] + 0.14 * s[2] + 0.08 * s[3]);
       data[i + 2] = 255 * (0.5 * d[1] + 0.32 * d[2] + 0.18 * d[3]);
       data[i + 3] = 255 * random();
     }

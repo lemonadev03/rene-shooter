@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { resetFreed } from "../vfx/freed.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clamp, rand, V3, mat, box, cyl, sph } from "../core/utils.js";
 import { scene, balls, player, PLAYER_R, colliders } from "../core/state.js";
@@ -33,6 +34,8 @@ const resortBalls = [];
 export function setArena(index) {
   const next = arenas[index];
   if (activeArena !== next) {
+    // Lights freed on one isle stay in that isle's sky.
+    resetFreed();
     if (activeArena) {
       scene.remove(activeArena.group);
       // Scatter may asynchronously append or remove rock footprints. Only
@@ -109,8 +112,7 @@ export function initBeach() {
     geo.rotateX(-Math.PI / 2);
     geo.translate(0, 0, 17.5);
     const pa = geo.attributes.position;
-    for (let i = 0; i < pa.count; i++)
-      pa.setY(i, bedY(pa.getX(i), pa.getZ(i)));
+    for (let i = 0; i < pa.count; i++) pa.setY(i, bedY(pa.getX(i), pa.getZ(i)));
     geo.computeVertexNormals();
     const slope = new THREE.Mesh(geo, surfaces.sand);
     slope.receiveShadow = true;

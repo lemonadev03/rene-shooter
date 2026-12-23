@@ -187,7 +187,17 @@ function archipelago(art, arena) {
     const y = 9 + 34 * ((i * 0.271 + 0.13) % 1) * (0.4 + far / 300);
     // Leave the space around the sun open.
     if (cos(a) > 0.9 && y < 40) continue;
-    isle(art, arena, sin(a) * far, y, cos(a) * far, r, r * 0.42, i * 1.7, r > 11 ? 3 : 1);
+    isle(
+      art,
+      arena,
+      sin(a) * far,
+      y,
+      cos(a) * far,
+      r,
+      r * 0.42,
+      i * 1.7,
+      r > 11 ? 3 : 1,
+    );
   }
 }
 
@@ -540,7 +550,14 @@ function freighter(parent) {
   }
   art.box(navy, 34, 0, 0, 2, 5.65, 11.98);
   for (const s of [-1, 1])
-    art.face(red, [-34, -2, s * 6], [34, -2, s * 6], [24, -5.4, 0], [-22, -5.4, 0], 0.72);
+    art.face(
+      red,
+      [-34, -2, s * 6],
+      [34, -2, s * 6],
+      [24, -5.4, 0],
+      [-22, -5.4, 0],
+      0.72,
+    );
   art.face(navy, [-22, -5.4, 0], [24, -5.4, 0], [18, -7.6, 0], [2, -7.6, 0]);
   for (let i = 0; i < 9; i++)
     for (const s of [-1, 1]) {

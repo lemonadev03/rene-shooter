@@ -18,6 +18,8 @@ pGeo.setAttribute(
 const pTex = canvasTex(64, 64, (g) => {
   const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30);
   gr.addColorStop(0, "rgba(255,255,255,1)");
+  gr.addColorStop(0.12, "rgba(255,255,255,0.9)");
+  gr.addColorStop(0.3, "rgba(255,255,255,0.24)");
   gr.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = gr;
   g.fillRect(0, 0, 64, 64);
@@ -30,6 +32,8 @@ const points = new THREE.Points(
     vertexColors: true,
     transparent: true,
     depthWrite: false,
+    // Every spark is a mote of light, never spray or steam.
+    blending: THREE.AdditiveBlending,
     sizeAttenuation: true,
   }),
 );

@@ -2,7 +2,14 @@ import * as THREE from "three";
 import { scene, player } from "../core/state.js";
 import { loadHDR, trackAssetTask } from "../core/assets.js";
 import { quality } from "../core/quality.js";
-import { air, airGLSL, airUniforms, ambience, setAir, updateAir } from "./atmosphere.js";
+import {
+  air,
+  airGLSL,
+  airUniforms,
+  ambience,
+  setAir,
+  updateAir,
+} from "./atmosphere.js";
 
 export const sun = new THREE.DirectionalLight(0xfff4e4, 3.4);
 export const sunDirection = new THREE.Vector3();

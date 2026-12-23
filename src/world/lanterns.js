@@ -112,7 +112,7 @@ export function initLanterns() {
       float heart=exp(-pow((y+.09)*4.6,2.));
       float rib=smoothstep(.82,1.,abs(sin(y*31.)));
       float cap=smoothstep(.25,.27,abs(y+.005));
-      vec3 col=mix(vec3(1.,.36,.09),vec3(1.,.72,.34),heart)*(.7+2.3*heart)*(.75+1.7*uLamp)*vFlame;
+      vec3 col=mix(vec3(1.,.27,.05),vec3(1.,.56,.19),heart)*(.6+1.5*heart)*(.7+1.1*uLamp)*vFlame;
       col*=1.-rib*.3;
       col=mix(col,vec3(.09,.05,.035)*(.4+uDay),cap);
       gl_FragColor=vec4(col,1.);

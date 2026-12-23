@@ -191,8 +191,8 @@ function bakeHeaps() {
           if (z < depth[k]) continue;
           depth[k] = z;
           // Lean each small bump toward the shape it sits on.
-          nx[k] = 0.62 * (x / r) + 0.38 * px;
-          ny[k] = 0.62 * (y / r) + 0.38 * py;
+          nx[k] = 0.5 * (x / r) + 0.5 * px;
+          ny[k] = 0.5 * (y / r) + 0.5 * py;
         }
     }
     const lobes = 6 + cell;
@@ -215,7 +215,7 @@ function bakeHeaps() {
           dy = Math.sin(a) * 0.85;
         if (ky - kr < -0.1 || Math.abs(kx) + kr > 0.97) continue;
         ball(kx, ky, kz * 0.7, kr, dx, dy);
-        for (let g = 0; g < 9; g++) {
+        for (let g = 0; g < 6; g++) {
           const b = random() * 6.283,
             go = kr * (0.55 + 0.5 * random());
           const gx = kx + Math.cos(b) * go,
@@ -256,11 +256,17 @@ function banks() {
     list.push({ x, z, w, sink, shape, far: Math.hypot(x, z + 10) });
   }
   // Three depths: low puffs near the shore, swelling banks, and far towers.
-  for (let i = 0; i < 74; i++) {
-    const x = (i / 73 - 0.5) * 172 + (random() - 0.5) * 5;
-    put(x, shoreZ(x) + 9 + 22 * random() ** 1.3, 6 + 7 * random(), 0.3, random());
+  for (let i = 0; i < 58; i++) {
+    const x = (i / 57 - 0.5) * 172 + (random() - 0.5) * 5;
+    put(
+      x,
+      shoreZ(x) + 9 + 22 * random() ** 1.3,
+      6 + 7 * random(),
+      0.3,
+      random(),
+    );
   }
-  for (let i = 0; i < 132; i++) {
+  for (let i = 0; i < 104; i++) {
     const a = i * 2.39996,
       r = 66 + 92 * random();
     const x = Math.sin(a) * r * 1.1,
@@ -273,7 +279,13 @@ function banks() {
       r = 180 + 90 * random();
     // Keep the horizon low under the sun.
     const open = Math.cos(a) > 0.86 ? 0.55 : 1;
-    put(Math.sin(a) * r, Math.cos(a) * r, (52 + 62 * random()) * open, 0.2, random());
+    put(
+      Math.sin(a) * r,
+      Math.cos(a) * r,
+      (52 + 62 * random()) * open,
+      0.2,
+      random(),
+    );
   }
   // Painted back to front from the isle, so no per-frame sort is needed.
   list.sort((p, q) => q.far - p.far);
@@ -325,8 +337,9 @@ function banks() {
       float n=.5;
       if(uFine>.5){
         vec2 q=vUv*vec2(.55,.31)*(.7+vSize*.012)+vSeed;
-        n=texture2D(uNoise,q+uTime*.0016).b;
-        warp=(vec2(n,texture2D(uNoise,q.yx+.37-uTime*.0013).b)-.5)*.016;
+        vec2 puff=texture2D(uNoise,q+uTime*.0016).br;
+        n=puff.x;
+        warp=(puff-.5)*.016;
       }
       vec4 heap=texture2D(uHeaps,vHeap+warp);
       float floorFade=smoothstep(.03,.3,vUv.y+(n-.5)*.2);

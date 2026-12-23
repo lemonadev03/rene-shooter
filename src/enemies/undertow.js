@@ -4,7 +4,9 @@ import { resolveCollision } from "../core/collision.js";
 import { beep, noiseHit } from "../core/audio.js";
 import { spawnP } from "../vfx/particles.js";
 import { hurtPlayer } from "../player/controller.js";
-import { mergeParts } from "./waterCreature.js";
+import { bodyShape, mergeParts, nightMaterial, soft } from "./waterCreature.js";
+import { air } from "../world/atmosphere.js";
+import { freeLight, unravel } from "../vfx/freed.js";
 import {
   GEYSER_RADIUS,
   GEYSER_DAMAGE,
@@ -34,84 +36,198 @@ import {
 
 import { MAX_CHARGE } from "../config/session.js";
 
-// A single gold fan of reef spines and pearls around a moving, luminous eye.
-// Geometry and immutable materials are shared by the prewarmed Brute slots.
-const jewel = new THREE.SphereGeometry(1, 18, 12);
-const crownMat = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  metalness: 0.38,
-  roughness: 0.28,
-  emissive: 0xc74516,
-  emissiveIntensity: 0.55,
-});
-const dark = new THREE.MeshBasicMaterial({ color: 0x12042b });
-const phaseColors = [0, 0x3cfff4, 0xffac25, 0xff296e];
+// The Hush: a vast, grieving shape of night that gathered every light it could
+// find because it was afraid of the dark. A hooded veil, six long arms trailing
+// cloth, one lamp-lit eye, and dozens of stolen lanterns glowing inside. It grows
+// gentler as it loses them. Geometry and immutable materials are shared by the
+// prewarmed Brute slots.
+const jewel = new THREE.SphereGeometry(1, 32, 20);
+// A broken halo behind the hood: the corona of the sun it took.
+const crownMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+// Cold moonlight, then lilac, then the warmth it was hiding.
+const phaseColors = [0, 0x8fc2ff, 0xd8a0ff, 0xffa88a];
 const rim = new THREE.MeshBasicMaterial({ color: 0xffeeb5 });
 const wall = new THREE.CylinderGeometry(1, 1, 1, 96, 1, true);
 const crest = new THREE.RingGeometry(0.975, 1.006, 96).rotateX(-Math.PI / 2);
-const surf = new THREE.MeshBasicMaterial({
-  color: 0xff3265,
+// The sweeping wave is a curtain of dusk: a hot edge to jump, fading downward.
+const surf = new THREE.ShaderMaterial({
+  uniforms: { uAirTime: air.uAirTime },
   transparent: true,
-  opacity: 0.72,
   side: THREE.DoubleSide,
   depthWrite: false,
+  vertexShader:
+    "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader: `uniform float uAirTime;varying vec2 vUv;
+  void main(){
+    float h=vUv.y;
+    float fold=.5+.5*sin(vUv.x*150.+sin(vUv.x*37.+uAirTime*2.)*2.+h*3.);
+    vec3 c=mix(vec3(.34,.08,.5),vec3(1.5,.3,.42),pow(h,2.2))+vec3(1.6,.75,.5)*pow(h,14.);
+    float a=mix(.42,.9,h)*(.72+.28*fold)*smoothstep(0.,.08,h);
+    gl_FragColor=vec4(c*(.75+.35*fold),a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`,
 });
 const point = new THREE.Vector3();
 const targetBody = { feet: 0, height: 0, floor: 0, ceiling: Infinity };
 let crownGeo;
 function buildCrown() {
   const parts = [];
-  for (let i = -5; i <= 5; i++) {
-    const a = i * 0.245,
-      x = Math.sin(a),
-      y = Math.cos(a);
-    const h = i % 2 === 0 ? 1.04 : 0.71;
-    parts.push(
-      {
-        g: new THREE.ConeGeometry(0.19, h, 5)
-          .rotateZ(-a)
-          .translate(x * 1.32, 1.02 + y * 1.32, -0.14),
-        color: i % 2 === 0 ? 0xffad37 : 0xef544c,
-      },
-      {
-        g: new THREE.SphereGeometry(0.076, 10, 6).translate(
-          x * (1.32 + h / 2),
-          1.02 + y * (1.32 + h / 2),
-          -0.14,
-        ),
-        color: 0xffecaa,
-      },
-    );
+  // Slender rays in a ring behind the hood, some long, some broken off.
+  const lengths = [0.95, 0.34, 0.62, 0.26, 0.78, 0.18, 0.55];
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * Math.PI * 2;
+    // The lower arc is hidden by the shoulders.
+    if (Math.cos(a) < -0.45) continue;
+    const h = lengths[(i + 3) % 7];
+    const g = new THREE.ConeGeometry(0.024, h, 5)
+      .translate(0, 1.16 + h / 2, 0)
+      .rotateZ(-a)
+      .translate(0, 1.62, -0.52);
+    parts.push({ g, color: i % 7 === 4 ? 0xfff0c4 : 0xffb84f });
   }
-  parts.push(
-    {
-      g: new THREE.TorusGeometry(0.52, 0.085, 8, 36).translate(0, 1, 0.4),
-      color: 0xffc24b,
-    },
-    {
-      g: new THREE.TorusGeometry(0.6, 0.045, 8, 36).translate(0, 1, 0.38),
-      color: 0x751438,
-    },
-  );
+  for (const [radius, tube, tint] of [
+    [1.1, 0.024, 0xffd98a],
+    [1.02, 0.009, 0xff9a3c],
+  ]) {
+    const g = new THREE.TorusGeometry(radius, tube, 6, 90, Math.PI * 1.36)
+      .rotateZ(-Math.PI * 0.18)
+      .translate(0, 1.62, -0.52);
+    parts.push({ g, color: tint });
+  }
   return mergeParts(parts);
 }
 
-// All six arms deform in one indexed mesh. The illuminated suction cups share
-// an instanced draw. Both buffers are written in place, including on reuse.
+// The eye: a lamp behind glass. Lids and pupil move by uniform, so its mood can
+// change without touching geometry.
+function makeEye() {
+  const uniforms = {
+    uTint: { value: new THREE.Color() },
+    uPupil: { value: 0.2 },
+    uLid: { value: 0.3 },
+    uSoft: soft,
+    uAirTime: air.uAirTime,
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader:
+      "varying vec3 vAt;void main(){vAt=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `uniform vec3 uTint;uniform float uPupil,uLid,uSoft,uAirTime;varying vec3 vAt;
+    void main(){
+      vec2 p=vAt.xy;
+      float r=length(p),a=atan(p.y,p.x);
+      float fibers=.5+.5*sin(a*34.+sin(a*9.)*2.+sin(r*9.-uAirTime*.6));
+      // The pupil opens from a wary slit to something round and trusting.
+      vec2 slit=p/vec2(max(.06,uPupil),mix(.62,max(.06,uPupil)*1.15,uSoft));
+      float hole=1.-smoothstep(.78,1.12,length(slit));
+      float glow=exp(-r*r*3.4);
+      vec3 c=uTint*(.42+.5*fibers*smoothstep(.95,.3,r)+1.15*glow);
+      c+=vec3(1.,.62,.24)*exp(-pow((r-.42)*5.,2.))*.42*(.4+uSoft);
+      c*=1.-.86*smoothstep(.72,.97,r);
+      c=mix(c,vec3(.012,.008,.035),hole);
+      // One steady reflection and one that trembles, as if about to cry.
+      c+=vec3(1.,.96,.9)*(1.-smoothstep(.09,.13,length(p-vec2(-.27,.34))))*2.2;
+      c+=vec3(.8,.88,1.)*(1.-smoothstep(.04,.075,length(p-vec2(.25,-.31+.012*sin(uAirTime*3.)))))*1.2;
+      // Heavy lids, slanted down at the outside: sorrow, not anger.
+      float upper=1.-uLid*1.35-.24*p.x*p.x+.05*sin(p.x*3.);
+      float lower=-1.04+.22*uLid+.12*p.x*p.x;
+      float shut=max(smoothstep(upper-.025,upper+.025,p.y),1.-smoothstep(lower-.025,lower+.025,p.y));
+      vec3 lid=vec3(.028,.026,.095)+uTint*.12*exp(-pow((p.y-upper)*9.,2.));
+      c=mix(c,lid,shut);
+      gl_FragColor=vec4(clamp(c,0.,12.),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  });
+  return { material, uniforms };
+}
+
+// Stolen lanterns, drifting in slow circles inside the veil. Drawn after it and
+// against the world's depth only, so they glow through the cloth.
+const HELD = 38;
+/** Lanterns still inside at each phase. */
+const HELD_BY_PHASE = [0, 38, 27, 15];
+let heldGeo;
+function heldLanterns() {
+  if (heldGeo) return heldGeo;
+  const seeds = new Float32Array(HELD * 4);
+  for (let i = 0; i < HELD; i++) {
+    const n = (k) =>
+      Math.abs((Math.sin(i * 78.233 + k * 37.7) * 43758.5453) % 1);
+    seeds.set([n(1), n(2), n(3), i / HELD], i * 4);
+  }
+  const quad = new THREE.PlaneGeometry(1, 1);
+  heldGeo = new THREE.InstancedBufferGeometry();
+  heldGeo.index = quad.index;
+  heldGeo.setAttribute("position", quad.attributes.position);
+  heldGeo.setAttribute("aSeed", new THREE.InstancedBufferAttribute(seeds, 4));
+  heldGeo.instanceCount = HELD;
+  return heldGeo;
+}
+function makeHeld() {
+  const uniforms = {
+    uAirTime: air.uAirTime,
+    uHeld: { value: 1 },
+    uSoft: soft,
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uAirTime,uHeld;attribute vec4 aSeed;varying vec2 vAt;varying float vGlow;
+    vec3 place(){
+      float turn=aSeed.x*6.283+uAirTime*(.1+.12*aSeed.z)*(aSeed.y>.5?1.:-1.);
+      float y=.32+1.75*aSeed.y+sin(uAirTime*.5+aSeed.z*20.)*.07;
+      float wide=mix(.98,.34,smoothstep(.3,2.1,y))*sqrt(aSeed.z)*.92;
+      return vec3(sin(turn)*wide,y,cos(turn)*wide*.8-.12);
+    }
+    void main(){
+      vec3 at=place();
+      vec4 v=modelViewMatrix*vec4(at,1.);
+      float scale=length(modelMatrix[0].xyz);
+      // They keep clear of the eye, which must always be easy to read.
+      float here=smoothstep(0.,.03,uHeld-aSeed.w)*smoothstep(.46,.64,length(at.xy-vec2(0.,1.08)));
+      v.xy+=position.xy*scale*(.3+.2*aSeed.x)*here;
+      // Pull toward the eye so the veil itself never covers a lantern.
+      vAt=position.xy*2.;
+      vGlow=here*(.82+.18*sin(uAirTime*(3.+aSeed.x*4.)+aSeed.z*50.));
+      gl_Position=projectionMatrix*v;
+      vec4 near=projectionMatrix*(v+vec4(0.,0.,min(1.35*scale,-v.z*.5),0.));
+      gl_Position.z=near.z/near.w*gl_Position.w;
+      if(here<=0.)gl_Position=vec4(2.,2.,2.,1.);
+    }`,
+    fragmentShader: `uniform float uSoft;varying vec2 vAt;varying float vGlow;
+    void main(){
+      vec2 p=vAt;
+      float r=length(p);
+      // A small paper lantern: rounded, ribbed, capped, in its own haze.
+      vec2 q=abs(p*vec2(1.,.8));
+      float body=1.-smoothstep(.17,.23,length(max(q-vec2(.07,.13),0.)));
+      float ribs=.75+.25*sin(p.y*58.);
+      vec3 c=mix(vec3(1.,.26,.05),vec3(1.,.58,.2),exp(-dot(p,p)*16.))*body*ribs*2.;
+      c+=vec3(1.,.46,.15)*exp(-r*r*6.)*.42*max(0.,1.-r);
+      gl_FragColor=vec4(c*vGlow*(.62+.5*uSoft),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  });
+  const mesh = new THREE.Mesh(heldLanterns(), material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4.5;
+  mesh.userData.excludeFromAO = true;
+  return { mesh, uniforms };
+}
+
+// All six arms deform in one indexed mesh, and the cloth hanging from them in a
+// second. Beads of held light along each arm share an instanced draw. Both buffers are written in place, including on reuse.
 const steps = 28,
   sides = 12,
   arms = 6;
 const armStride = (steps + 1) * sides;
-const suckerGeo = new THREE.TorusGeometry(1, 0.27, 5, 10);
-const flesh = new THREE.MeshStandardMaterial({
-  vertexColors: true,
-  roughness: 0.24,
-  metalness: 0.24,
-  emissive: 0x130b36,
-});
-const colors = [
-  0x70fff6, 0x2174ad, 0x563799, 0x1d275e, 0x151946, 0x191b4d, 0x232164,
-];
+const beadGeo = new THREE.SphereGeometry(0.42, 8, 6);
+const drapeRows = 5;
+const drapeStride = (steps + 1) * drapeRows;
 const sockets = [4, 7, 10, 13, 16, 19, 22, 25];
 const sine = new Float32Array(sides),
   cosine = new Float32Array(sides);
@@ -120,6 +236,62 @@ for (let j = 0; j < sides; j++) {
   sine[j] = Math.sin(angle);
   cosine[j] = Math.cos(angle);
 }
+// One material for the veil and arms, sharing the creatures' program. A still
+// morph target keeps every night body on that one program.
+const dusk = nightMaterial();
+const still = (count) =>
+  new THREE.BufferAttribute(new Float32Array(count * 3), 3);
+function makeDrape() {
+  const geo = new THREE.BufferGeometry(),
+    idx = [];
+  const count = drapeStride * arms;
+  const position = new THREE.BufferAttribute(
+    new Float32Array(count * 3),
+    3,
+  ).setUsage(THREE.DynamicDrawUsage);
+  const across = new Float32Array(count * 2);
+  for (let arm = 0; arm < arms; arm++)
+    for (let i = 0; i <= steps; i++)
+      for (let k = 0; k < drapeRows; k++) {
+        const at = arm * drapeStride + i * drapeRows + k;
+        across.set([i / steps, k / (drapeRows - 1)], at * 2);
+        if (i === steps || k === drapeRows - 1) continue;
+        idx.push(at, at + 1, at + drapeRows);
+        idx.push(at + 1, at + drapeRows + 1, at + drapeRows);
+      }
+  geo.setIndex(idx);
+  geo.setAttribute("position", position);
+  geo.setAttribute("uv", new THREE.BufferAttribute(across, 2));
+  const mesh = new THREE.Mesh(geo, cloth);
+  mesh.renderOrder = 1;
+  mesh.userData.excludeFromAO = true;
+  return { mesh, position };
+}
+// Sheer cloth: stars caught in the weave, brightest along the torn edge.
+const cloth = new THREE.ShaderMaterial({
+  uniforms: { uAirTime: air.uAirTime, uDay: air.uDay, uSoft: soft },
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  vertexShader:
+    "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+  fragmentShader: `uniform float uAirTime,uDay,uSoft;varying vec2 vUv;
+  float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  void main(){
+    float u=vUv.x,v=vUv.y;
+    float fold=.5+.5*sin(u*46.+v*3.+sin(uAirTime*.9+u*9.)*.8);
+    float torn=.72+.2*sin(u*31.)+.08*sin(u*83.);
+    float a=(1.-smoothstep(torn-.22,torn,v))*smoothstep(.02,.16,u)*smoothstep(1.,.86,u);
+    vec2 q=vUv*vec2(54.,9.);vec2 id=floor(q);float h=h1(id);
+    float star=step(.82,h)*(1.-smoothstep(.05,.3,length(fract(q)-.5)))*(.5+.5*sin(uAirTime*(1.+h*3.)+h*50.));
+    vec3 c=mix(vec3(.02,.022,.09),vec3(.17,.14,.46),fold*.75)+vec3(.35,.4,1.)*smoothstep(torn-.3,torn,v)*.5;
+    c+=mix(vec3(.7,.8,1.),vec3(1.,.75,.4),step(.92,h))*star*1.6;
+    gl_FragColor=vec4(c,a*(.42+.4*fold));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`,
+});
+
 function makeArms(parent) {
   const geo = new THREE.BufferGeometry(),
     idx = [];
@@ -132,14 +304,13 @@ function makeArms(parent) {
     new Float32Array(count * 3),
     3,
   ).setUsage(THREE.DynamicDrawUsage);
-  const color = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
-  const c = new THREE.Color();
+  // The night material reads crest light, thickness and kind from here.
+  const veil = new THREE.BufferAttribute(new Float32Array(count * 3), 3);
   for (let i = 0; i < count; i++) {
     const j = i % sides;
     const step = Math.floor((i % armStride) / sides);
-    const band = step === 9 || step === 21;
-    c.setHex(colors[Math.min(j, sides - j)]).multiplyScalar(band ? 1.65 : 1);
-    color.setXYZ(i, c.r, c.g, c.b);
+    const u = step / steps;
+    veil.setXYZ(i, 0.2 + 0.4 * u * u + (j % 4 === 0 ? 0.12 : 0), 0.2, 8);
     if (step === steps) continue;
     const next = j === sides - 1 ? i - j : i + 1;
     idx.push(i, next, i + sides, next, next + sides, i + sides);
@@ -147,19 +318,23 @@ function makeArms(parent) {
   geo.setIndex(idx);
   geo.setAttribute("position", position);
   geo.setAttribute("normal", normal);
-  geo.setAttribute("color", color);
-  const skin = new THREE.Mesh(geo, flesh);
+  geo.setAttribute("aWater", veil);
+  geo.morphAttributes.position = [still(count)];
+  geo.morphTargetsRelative = true;
+  const skin = new THREE.Mesh(geo, dusk);
+  const drape = makeDrape();
   const cups = new THREE.InstancedMesh(
-    suckerGeo,
+    beadGeo,
     new THREE.MeshBasicMaterial(),
     sockets.length * arms,
   );
   cups.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  skin.frustumCulled = cups.frustumCulled = false;
+  skin.frustumCulled = cups.frustumCulled = drape.mesh.frustumCulled = false;
+  skin.castShadow = true;
   // Keep the unlit loops out of AO's override pass.
   cups.userData.excludeFromAO = true;
-  parent.add(skin, cups);
-  return { position, normal, cups };
+  parent.add(skin, drape.mesh, cups);
+  return { position, normal, cups, drape };
 }
 
 const knots = Array.from({ length: 7 }, () => new THREE.Vector3());
@@ -173,7 +348,7 @@ const mat = new THREE.Matrix4(),
 const smooth = THREE.MathUtils.smoothstep;
 
 function curl(e, arm) {
-  const { position, normal, cups } = e.undertow.arms;
+  const { position, normal, cups, drape } = e.undertow.arms;
   const hand = arm % 2 === 0 ? 1 : -1;
   const pair = arm >> 1;
   const t = e.phase * 0.41 + pair * 1.6 + hand * 0.48;
@@ -270,6 +445,20 @@ function curl(e, arm) {
       );
       normal.setXYZ(offset + j, nx, ny, nz);
     }
+    // Cloth hangs from the underside and lags a little behind each sway.
+    const length =
+      (pair === 2 ? 0.3 : 0.92) *
+      Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 0.7;
+    for (let k = 0; k < drapeRows; k++) {
+      const v = k / (drapeRows - 1);
+      const drift = Math.sin(t * 1.3 + u * 5 - v * 2.2) * 0.11 * v;
+      drape.position.setXYZ(
+        arm * drapeStride + i * drapeRows + k,
+        p.x + drift * 0.8,
+        Math.max(0.02, p.y - radius * 0.7 - length * v),
+        p.z - 0.05 - drift - v * 0.12,
+      );
+    }
     if (i === sockets[socket]) {
       const r = radius * 0.37;
       mat.makeBasis(side, tangent, front);
@@ -282,19 +471,19 @@ function curl(e, arm) {
 
 const poolGeo = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2);
 const poolMat = new THREE.MeshBasicMaterial({
-  color: 0xff2364,
+  color: 0xf0407a,
   transparent: true,
   opacity: 0.27,
   depthWrite: false,
   side: THREE.DoubleSide,
 });
 const dangerMat = new THREE.MeshBasicMaterial({
-  color: 0xff416e,
+  color: 0xff5a7c,
   side: THREE.DoubleSide,
 });
 const bands = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2);
 
-// Bake the luminous edge of a rising plume. The center remains open so
+// Bake the luminous edge of a rising column of starlight. The center remains open so
 // someone standing in the eruption can still see and react to the fight.
 function makePlume() {
   const pieces = [];
@@ -308,7 +497,7 @@ function makePlume() {
       .rotateY(a);
     pieces.push({
       g,
-      color: i % 3 === 0 ? 0xeeffff : i % 3 === 1 ? 0x1da3ff : 0x27e8ff,
+      color: i % 3 === 0 ? 0xfff1cf : i % 3 === 1 ? 0x7a6bff : 0xffb35c,
     });
   }
   return mergeParts(pieces);
@@ -333,42 +522,19 @@ function makeMark(parent) {
   return { mark, timer, plume };
 }
 
-function makeHalo() {
-  const pieces = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI) / 8;
-    const gem = new THREE.OctahedronGeometry(1).scale(
-      0.04,
-      i % 4 === 0 ? 0.19 : 0.09,
-      0.06,
-    );
-    gem.translate(0, 0.73, 0).rotateZ(a);
-    // OctahedronGeometry is non-indexed. mergeParts consumes indices.
-    gem.setIndex(
-      Array.from({ length: gem.attributes.position.count }, (_, i) => i),
-    );
-    pieces.push({ g: gem });
-  }
-  return mergeParts(pieces);
-}
-const haloGeo = makeHalo();
-
 export function makeUndertowRig(parent) {
   const rig = new THREE.Group();
   const crown = new THREE.Mesh((crownGeo ??= buildCrown()), crownMat);
-  const iris = new THREE.Mesh(jewel, new THREE.MeshBasicMaterial());
-  iris.position.set(0, 1, 0.41);
-  iris.scale.set(0.5, 0.5, 0.29);
-  const pupil = new THREE.Mesh(jewel, dark);
-  pupil.position.set(0, 1, 0.67);
-  pupil.scale.set(0.105, 0.38, 0.065);
-  const glint = new THREE.Mesh(jewel, rim);
-  glint.position.set(-0.11, 1.14, 0.69);
-  glint.scale.setScalar(0.074);
-  const halo = new THREE.Mesh(haloGeo, iris.material);
-  halo.position.set(0, 1, 0.51);
+  crown.userData.excludeFromAO = true;
+  const veil = new THREE.Mesh(bodyShape(8).geo, dusk);
+  veil.castShadow = true;
+  const eye = makeEye();
+  const iris = new THREE.Mesh(jewel, eye.material);
+  iris.position.set(0, 1.08, 0.24);
+  iris.scale.set(0.46, 0.46, 0.24);
+  const held = makeHeld();
   const field = new THREE.Group();
-  rig.add(crown, iris, pupil, glint, halo, field);
+  rig.add(crown, veil, iris, held.mesh, field);
   parent.add(rig);
   const arms = makeArms(rig);
   const waves = [];
@@ -384,7 +550,18 @@ export function makeUndertowRig(parent) {
   field.traverse((node) => {
     if (node.isMesh) node.userData.excludeFromAO = true;
   });
-  return { rig, iris, pupil, halo, arms, field, waves, marks };
+  return {
+    rig,
+    crown,
+    veil,
+    iris,
+    eye: eye.uniforms,
+    held: held.uniforms,
+    arms,
+    field,
+    waves,
+    marks,
+  };
 }
 
 export function undertowDamage(e, dmg) {
@@ -402,28 +579,41 @@ function sprayRing(x, y, z, r, n, color, size, speed) {
   }
 }
 
+// It lets go. The veil opens, every lantern it kept goes home, and the arms
+// drift apart along their own curves.
 export function breakUndertow(e) {
   const { position } = e.undertow.arms;
   e.g.updateWorldMatrix(true, false);
-  // Unravel along the actual curves instead of bursting only at the eye.
+  unravel(8, e.undertow.veil, 0x9a8cff, { life: 3.4, motes: 520 });
   for (let arm = 0; arm < arms; arm++) {
-    for (let step = 6; step <= steps; step += 4) {
+    for (let step = 4; step <= steps; step += 4) {
       point
         .fromBufferAttribute(position, arm * armStride + step * sides)
         .applyMatrix4(e.g.matrixWorld);
       spawnP(
         point,
         6,
-        step % 8 === 2 ? 0xffcf35 : 0x59efff,
-        4.1,
-        1.25,
-        -9,
-        4.7,
+        step % 8 === 0 ? 0xffcf7a : 0x9a9cff,
+        1.7,
+        1.9,
+        0.9,
+        1.1,
       );
     }
   }
-  sprayRing(e.pos.x, 0.32, e.pos.z, 3, 28, 0xa7fbff, 3, 11);
-  state.shake = Math.max(state.shake, 0.58);
+  release(e, 42, 2.8);
+}
+/** Send `count` of its lanterns home over `span` seconds. */
+function release(e, count, span) {
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.39996,
+      r = 0.75 * Math.sqrt((i + 0.5) / count);
+    point
+      .set(Math.sin(a) * r, 0.4 + 1.8 * ((i * 0.618) % 1), Math.cos(a) * r)
+      .multiplyScalar(e.s)
+      .add(e.pos);
+    freeLight(point, i % 3 ? 0xffb45e : 0xb9a6ff, (i / count) * span);
+  }
 }
 
 const offsets = [0, -SIDE_GEYSER_OFFSET, SIDE_GEYSER_OFFSET];
@@ -468,7 +658,7 @@ function detonate(e) {
       m.z,
       m.radius * 0.7,
       18,
-      0x6be7ff,
+      0xffb870,
       4,
       e.pattern === 3 ? 6 : 11,
     );
@@ -522,7 +712,9 @@ export function updateUndertow(e, dt, dist, fireWaterJet) {
     e.phaseIndex = phase;
     point.copy(e.pos);
     point.y += e.s;
-    spawnP(point, 60, phaseColors[phase], 6, 1.1, -4, 5);
+    spawnP(point, 60, phaseColors[phase], 4.2, 1.5, 0.8, 1.6);
+    // Every turn of the fight, some of what it took goes back to the sky.
+    release(e, HELD_BY_PHASE[phase - 1] - HELD_BY_PHASE[phase], 1.6);
     beep(140, 0.2, "sawtooth", 0.06, 60);
   }
   e.stateT -= dt;
@@ -532,7 +724,7 @@ export function updateUndertow(e, dt, dist, fireWaterJet) {
     e.lift =
       -e.s * 0.85 * (1 - smooth(u, 0, 0.64)) + Math.sin(u * Math.PI) * 1.18;
     if (u >= 0.4 && u - dt / UNDERTOW_RISE < 0.4) {
-      sprayRing(e.pos.x, 0.26, e.pos.z, 3.5, 36, 0x55ecff, 4, 9);
+      sprayRing(e.pos.x, 0.26, e.pos.z, 3.5, 36, 0x9a9cff, 4, 9);
       state.shake = Math.max(state.shake, 0.35);
       noiseHit(0.3, 0.18, 300);
     }
@@ -604,24 +796,40 @@ export function updateUndertow(e, dt, dist, fireWaterJet) {
 }
 
 export function poseUndertow(e) {
-  const { iris, pupil, halo, field, marks, arms: limbs } = e.undertow;
+  const { crown, eye, held, field, marks, arms: limbs } = e.undertow;
   const winding = e.state === "windup";
   const color = e.exposed ? 0xffc022 : phaseColors[e.phaseIndex];
   e.glow.userData.glow.color = color;
-  iris.material.color
+  // Its sorrow loosens with every light it loses. Ease, so the change is seen.
+  soft.value += ((e.phaseIndex - 1) / 2 - soft.value) * 0.02;
+  if (e.state === "rise" && e.phaseIndex === 1) soft.value = 0;
+  eye.uTint.value
     .setHex(color)
-    .multiplyScalar(e.exposed ? 3 : winding ? 2.6 : 1.55);
-  pupil.scale.x = e.exposed
-    ? 0.25
+    .multiplyScalar(e.exposed ? 2.7 : winding ? 2.2 : 1.35);
+  eye.uPupil.value = e.exposed
+    ? 0.42
     : winding
-      ? 0.055
-      : 0.11 + 0.025 * Math.sin(e.phase);
-  halo.rotation.z = e.phase * 0.17;
-  halo.scale.setScalar(e.exposed ? 1.37 : 1 + 0.03 * Math.cos(e.phase));
+      ? 0.1
+      : 0.24 + 0.16 * soft.value + 0.02 * Math.sin(e.phase);
+  // Wide open when it can be reached, narrowed in warning, otherwise weary. A
+  // hit makes it flinch.
+  const lid = e.exposed ? 0.02 : winding ? 0.42 : 0.47 - 0.2 * soft.value;
+  const blink = Math.max(0, 1 - Math.abs(((e.phase * 0.16) % 5) - 0.12) * 9);
+  eye.uLid.value = Math.min(
+    1.3,
+    lid + (e.exposed || winding ? 0 : blink) + 0.18 * e.wet,
+  );
+  held.uHeld.value +=
+    (HELD_BY_PHASE[e.phaseIndex] / HELD - held.uHeld.value) * 0.05;
+  crown.rotation.z = Math.sin(e.phase * 0.05) * 0.05;
+  crownMat.color.setScalar(
+    (e.exposed ? 1.9 : winding ? 1.5 : 0.95) * (0.9 + 0.1 * Math.sin(e.phase)),
+  );
   limbs.cups.material.color.setHex(color).multiplyScalar(winding ? 2.6 : 1.35);
   for (let i = 0; i < arms; i++) curl(e, i);
   limbs.cups.instanceMatrix.needsUpdate = true;
   limbs.position.needsUpdate = limbs.normal.needsUpdate = true;
+  limbs.drape.position.needsUpdate = true;
   // Remove the Brute's scale and facing from the ground effects.
   field.scale.setScalar(1 / e.g.scale.x);
   field.rotation.y = -e.g.rotation.y;
