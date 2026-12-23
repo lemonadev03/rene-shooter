@@ -68,6 +68,8 @@ import {
 import { initParticles, updateParts, resetParts } from "./vfx/particles.js";
 import { initBeam, updateBeam } from "./vfx/beam.js";
 import { initImpacts, updateImpacts } from "./vfx/impacts.js";
+import { initFreed, updateFreed, resetFreed } from "./vfx/freed.js";
+import { updateDaybreak } from "./world/daybreak.js";
 import { initHitmarker, updateHitmarker } from "./vfx/hitmarker.js";
 import { PU_TYPES, updatePowerups, releasePowerup } from "./ui/powerups.js";
 import {
@@ -200,6 +202,7 @@ function clearArena(newRun = false) {
   resetPowers();
   resetScreenFX();
   resetParts();
+  resetFreed();
   hideBanner();
   enemies.forEach((e) => releaseMonster(e));
   enemies.length = 0;
@@ -313,6 +316,7 @@ initScreenFX();
 initBeam();
 initMonsterLights();
 initImpacts();
+initFreed();
 initHitmarker();
 lifecycle.gameOver = gameOver;
 initInput({
@@ -404,11 +408,13 @@ function animate(now) {
     const t = state.time;
     updateOcean(t);
     updateBeach(dt, t);
+    updateDaybreak(dt);
     updateSky(dt);
     updatePoolsAndBeacons(dt, t);
     updateParts(dt);
     updateBeam(dt);
     updateImpacts(dt);
+    updateFreed(dt);
     updateHitmarker(dt);
     updateAudio(dt);
     updateScreenFX(dt);

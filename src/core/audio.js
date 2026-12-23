@@ -690,3 +690,16 @@ export {
   setHeatRayLoop,
   audioDebug,
 };
+
+/**
+ * Tell the score what is happening. It crossfades; calling it every frame is fine.
+ * @param {"title" | "scene" | "explore" | "battle" | "boss" | "hush" | "dawn"} _mood
+ * @param {number} [_intensity] 0 to 1.
+ */
+export function setMood(_mood, _intensity = 0.5) {}
+
+/**
+ * One soft syllable of a speaker's voice, called as dialogue types on.
+ * @param {"renae" | "ember" | "sinag" | "basti" | "hush"} _speaker
+ */
+export function speak(_speaker) {}
