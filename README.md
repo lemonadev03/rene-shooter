@@ -4,7 +4,7 @@
 
 [Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
-Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. Use the left and right arrow keys to switch modes and Enter to play. The trophy button lists 13 goals. The game saves story progress, trophies, scores, times, ghosts and audio settings locally when browser storage is available.
+Choose Campaign, Sky Rush or Boss duel. Campaign and Boss duel offer Easy, Normal and Hard. Use the left and right arrow keys to switch modes and Enter to play. The trophy button lists 13 goals. The game saves story progress, trophies, scores, times, ghosts and settings locally when browser storage is available.
 
 ## Sky Rush
 
@@ -14,7 +14,7 @@ Finish to earn a medal. On your next run, the pink trail replays your fastest ro
 
 ## Boss duel
 
-Face the Hush alone with Sunfall charged. Jump over incoming rings, move sideways past the jets and dash clear of the red marks before a smash or geyser. A golden eye signals extra blaster damage and a charge refill. The timer stops when the boss is freed.
+Face the Hush alone with Sunfall charged. Jump over incoming rings, move sideways past the jets and dash clear of the red marks before a smash or geyser. A golden eye signals extra damage and a charge refill. The timer stops when the boss is freed.
 
 ## Campaign
 
@@ -25,7 +25,7 @@ Each chapter opens on a scene. Click, tap or press Space to finish a line and go
 The game saves the last chapter you reached. Continue picks it up with the upgrades and score you had. If you lose, Try again restarts the chapter.
 
 - **Sunbreak Isle** — Jump onto the beach stands and bait a Gloam Brute into a slam. Keep away from Swellers. After wave two, choose a third jump, faster dashes or faster recharging.
-- **Driftwood Docks** — Use the shipping containers to break sightlines, watch for Spitters and free the Dusk Shaman before it mends the others. After wave four, choose extra damage, healing on kills or cheaper shots.
+- **Driftwood Docks** — Use the shipping containers to break sightlines, watch for Spitters and free the Dusk Shaman before it mends the others. After wave four, choose extra damage, healing on kills or cheaper light.
 - **Aurora Atoll** — Face the Hush. Jump over the spreading rings, strafe past the jets and dash out of the geyser. Watch for a second ring in the final phase.
 
 Finish the story to unlock **Endless** for that run. Keep your score and both upgrades as the arenas cycle with faster spawns. Play again starts a fresh campaign.
@@ -53,7 +53,9 @@ Chain five kills within the combo window to start **Overdrive**. Both lights wor
 | Shatter | Dash through enemies frozen by Stasis |
 | Pause or resume | P |
 
-On touchscreens, steer with the left stick and drag on the right to look. Drag the fire button to aim while shooting. Tap the prompt to talk or light a lantern. Tap the weapon slots and power icons directly. Sound and music have separate controls on the menu and pause screen.
+On touchscreens, steer with the left stick and drag on the right to look. Drag the fire button to aim while shooting. Tap the prompt to talk or light a lantern. Tap the weapon slots and power icons directly. Settings, on the menu and the pause screen, has sound and music volume, look speed, inverted look and reduced camera motion.
+
+A controller works everywhere, menus included. How to play lists its buttons once you use one.
 
 Follow the gold radar circles to moving sun pools. Kills restore solar charge. Release the trigger to recharge faster on land. The cloud sea heals you, slows a fall and springs a jump higher. After four seconds an updraft carries you back to the isle. Clouds never hurt. Red dots mark enemies and mint squares mark pickups.
 

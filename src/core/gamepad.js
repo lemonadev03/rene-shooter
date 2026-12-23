@@ -150,7 +150,7 @@ function menu(root, pressed, pad, dt) {
   if (pressed(A)) {
     const at = document.activeElement;
     if (root.contains(at) && at !== root) at.click();
-    else moveFocus(root, 0, 1);
+    else root.querySelector("button.primary:not(.hidden)")?.click();
   }
   if (pressed(B)) {
     if (root.tagName === "DIALOG") root.close();

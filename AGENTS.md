@@ -10,7 +10,8 @@ GitHub Pages serves this Three.js beach game straight from `main`. Use native br
 - Cleanup must preserve gameplay, visuals, random-call order, frame order and restarts. Compare affected behavior and both labs directly. A smoke pass alone cannot prove equivalence.
 - Freeze spawn and next-wave timers while `document.hidden`. New wall-clock gameplay timers should use `scheduleTimer` in [waves.js](src/enemies/waves.js). The `visibilitychange` handler in `src/main.js` calls `pauseWaveTimers` and `resumeWaveTimers`. See the [manual browser check](README.md#hidden-tab-check). Playwright keeps pages visible.
 - Reset new per-run state in the appropriate `startGame` hooks (`resetWaves`, `resetInput`, `resetController`, `hideBanner`). Keep the exact win and loss titles in `warmDom` (`src/warmup.js`) in sync with `gameOver` (`src/main.js`) for prepainting.
-- Keep first-person hands parked until the rig has separate fingers, knuckles and nails, bare brown arms and a license allowing use in a public web game.
+- Renae holds a lantern, never a gun. The held model is [lantern.js](src/weapons/lantern.js). Keep it hands-free in first person. `emberPulse` makes Ember flare.
+- Read player choices from [settings.js](src/core/settings.js) and use its `reducedMotion` instead of a new `matchMedia` check. Controller buttons in [gamepad.js](src/core/gamepad.js) send the matching key, so add a new action as a key first.
 - See [open work](OPEN.md) for outstanding checks and performance measurements.
 
 ## Local checks

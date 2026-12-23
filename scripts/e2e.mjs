@@ -2205,11 +2205,8 @@ const desktopControls = (browser) =>
     });
 
     await runCase(group, "a controller starts, plays and pauses", async () => {
-      await tap(0); // Lands on Play.
-      assert.equal(
-        await page.evaluate(() => document.activeElement.id),
-        "playBtn",
-      );
+      // Closing Settings gave its button the focus back.
+      await page.evaluate(() => document.activeElement.blur());
       await tap(0);
       await page.waitForFunction(() => window.__game.state.mode === "scene");
       await tap(3); // Skip.
