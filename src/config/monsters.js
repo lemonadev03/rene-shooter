@@ -20,11 +20,11 @@
  * @property {number[]} [splitsInto] Kind IDs spawned when it dies.
  */
 
-// 0 Droplet · 1 Tide Brute (slam) · 2 Jetter · 3 Surfer · 4 Gusher · 5 Puddler · 6 Coral Warden · 7 Rain Shaman
+// 0 Wisp · 1 Gloam Brute (slam) · 2 Spitter · 3 Darter · 4 Sweller · 5 Splitter · 6 Shell Warden · 7 Dusk Shaman
 /** @type {MonsterDef[]} */
 export const MON = [
   {
-    name: "DROPLET",
+    name: "WISP",
     s: 1.0,
     body: 0x2196f3,
     belly: 0xbae6fd,
@@ -34,7 +34,7 @@ export const MON = [
     dmg: 10,
   },
   {
-    name: "TIDE BRUTE",
+    name: "GLOAM BRUTE",
     s: 1.7,
     body: 0x0369a1,
     belly: 0x7dd3fc,
@@ -45,7 +45,7 @@ export const MON = [
     glow: true,
   },
   {
-    name: "JETTER",
+    name: "SPITTER",
     s: 1.15,
     body: 0x06b6d4,
     belly: 0xcffafe,
@@ -55,7 +55,7 @@ export const MON = [
     dmg: 9,
   },
   {
-    name: "SURFER",
+    name: "DARTER",
     s: 0.92,
     body: 0x22d3ee,
     belly: 0xecfeff,
@@ -65,7 +65,7 @@ export const MON = [
     dmg: 11,
   },
   {
-    name: "GUSHER",
+    name: "SWELLER",
     s: 1.12,
     body: 0x2563eb,
     belly: 0x93c5fd,
@@ -75,7 +75,7 @@ export const MON = [
     dmg: 8,
   },
   {
-    name: "PUDDLER",
+    name: "SPLITTER",
     s: 1.3,
     body: 0x7c3aed,
     belly: 0xddd6fe,
@@ -86,7 +86,7 @@ export const MON = [
     splitsInto: [0, 0],
   },
   {
-    name: "CORAL WARDEN",
+    name: "SHELL WARDEN",
     s: 1.25,
     body: 0x0e7490,
     belly: 0xa5f3fc,
@@ -97,7 +97,7 @@ export const MON = [
     shield: 55,
   },
   {
-    name: "RAIN SHAMAN",
+    name: "DUSK SHAMAN",
     s: 1.05,
     body: 0x4f46e5,
     belly: 0xe0e7ff,
@@ -109,12 +109,12 @@ export const MON = [
   },
 ];
 
-// Uses the Tide Brute slot and its existing light. These are final-wave values,
+// The Hush, which code calls the Undertow. Uses the Gloam Brute slot and its existing light. These are final-wave values,
 // before the selected difficulty multiplier, not the scaling curve for adds.
 /** @type {MonsterDef} */
 export const UNDERTOW = {
   ...MON[1],
-  name: "THE UNDERTOW",
+  name: "THE HUSH",
   s: 3.15,
   hp: 2350,
   speed: 7.5,
@@ -124,7 +124,7 @@ export const UNDERTOW = {
 
 /** Distance from the Brute inside which a slam connects (m). */
 export const SLAM_RADIUS = 3.8;
-/** Distance from a bursting Gusher inside which it can hurt the player (m). */
+/** Distance from a bursting Sweller inside which it can hurt the player (m). */
 export const BURST_RADIUS = 3.4;
 /** Distance from a marked geyser's center the player must clear (m). */
 export const GEYSER_RADIUS = 3.6;
@@ -149,11 +149,11 @@ export const VAULT_DELAY = 0.48;
 /** Ordinary melee warning time before checking for contact (s). */
 export const STRIKE_DELAY = 0.24;
 
-/** Furthest distance at which the Undertow commits to an attack (m). */
+/** Furthest distance at which the Hush commits to an attack (m). */
 export const UNDERTOW_REACH = 30;
-/** How close the Undertow comes when advancing between attacks (m). */
+/** How close the Hush comes when advancing between attacks (m). */
 export const UNDERTOW_STANDOFF = 9;
-/** Time before the first Undertow attack (s). */
+/** Time before the first attack by the Hush (s). */
 export const UNDERTOW_RISE = 1.15;
 /** Windup by attack ID: breaker, jets, geyser, twin arms (s). */
 export const UNDERTOW_TELLS = [1.05, 0.88, 1.35, 1.2];
@@ -171,19 +171,19 @@ export const SMASH_DAMAGE = 20;
 export const SIDE_GEYSER_SCALE = 0.63;
 /** Distance between the central and side geysers (m). */
 export const SIDE_GEYSER_OFFSET = 6;
-/** Damage multiplier while the Undertow is armored (unitless). */
+/** Damage multiplier while the Hush is armored (unitless). */
 export const UNDERTOW_ARMOR = 0.48;
-/** Damage multiplier while the Undertow's core is open (unitless). */
+/** Damage multiplier while the Hush's core is open (unitless). */
 export const UNDERTOW_OPEN = 1.7;
 /** Direct damage high enough to pierce the shell, including Sunfall (HP). */
 export const ARMOR_PIERCE = 300;
-/** Time the Undertow's core opens after an attack (s). */
+/** Time the Hush's core opens after an attack (s). */
 export const CORE_WINDOW = 2;
 /** Solar charge restored at each opening (% of full charge). */
 export const CORE_CHARGE = 30;
 /** Delay between recovering and winding up again by phase (s). */
 export const UNDERTOW_CHASE = [0, 0.7, 0.5, 0.3];
-/** Delay between water jets during a volley (s). */
+/** Delay between jets during a volley (s). */
 export const UNDERTOW_VOLLEY_GAP = 0.26;
 
 /** Maximum horizontal range for the offscreen threat arrow, metres. */

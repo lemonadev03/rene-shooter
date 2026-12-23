@@ -54,7 +54,7 @@ export const PU_TYPES = [
     k: "freeze",
     icon: "snowflake",
     iconColor: "#fff",
-    name: "SALT STORM",
+    name: "STAR FROST",
     col: 0xf5f5f0,
     dur: 6,
   },
@@ -62,13 +62,13 @@ export const PU_TYPES = [
 
 /** Distance from a powerup at which the player picks it up (m). */
 export const POWERUP_PICKUP_RADIUS = 1.5;
-/** Time a powerup stays on the beach before it despawns (s). */
+/** Time a powerup stays on the isle before it despawns (s). */
 export const POWERUP_LIFETIME = 26;
 /** Shortest wait between powerup spawns (s). */
 export const POWERUP_SPAWN_MIN = 10;
 /** Longest wait between powerup spawns (s). */
 export const POWERUP_SPAWN_MAX = 15;
-/** Most powerups on the beach at once. */
+/** Most powerups on the isle at once. */
 export const POWERUP_MAX_ALIVE = 2;
 /** HP restored by the heal powerup (HP). */
 export const HEAL_AMOUNT = 40;

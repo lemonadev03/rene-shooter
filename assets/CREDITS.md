@@ -22,6 +22,10 @@ Audio (`assets/audio/`, trimmed mono Opus/AAC excerpts, loudness-normalized; som
 - `click`: Raspberry Mouse, Single Click — https://bigsoundbank.com/raspberry-mouse-single-click-s1735.html — CC0.
 - `switch`: Electric switch — https://bigsoundbank.com/electric-switch-s0026.html — CC0.
 
+The game no longer plays `amb-surf`, `gull-1` to `gull-3`, `step-wet-1`, `step-wet-2`, `splash-small`, `splash-big`, `hit-wet`, `steam` or `gurgle`.
+
+The score “Carry the Sun”, the character voices, the chimes and gongs and the cloud sounds are original. The game synthesizes them in `src/core/score.js`, `src/core/instruments.js` and `src/core/soundbank.js`, with no recordings.
+
 - Solar Soaker paint normal (1k, WebP): Rusty Painted Metal — https://polyhaven.com/a/rusty_painted_metal — CC0.
 - Solar Soaker paint roughness (1k, WebP): Rusty Painted Metal — https://polyhaven.com/a/rusty_painted_metal — CC0.
 - Solar Soaker steel normal (1k, WebP): Metal Plate — https://polyhaven.com/a/metal_plate — CC0.

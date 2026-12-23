@@ -1,10 +1,12 @@
-// ===== audio: recorded sounds through a small mixer, synth fallback =====
+// ===== audio: the score, voices, recorded clips and built sounds in one mixer =====
 // Call sites still use beep()/noiseHit() with their original parameters; the
 // classifiers at the bottom map those parameter patterns (one per gameplay
-// event, see the table there) to the recorded sounds below. Until a clip has
-// loaded, the original synth sound plays instead, through the same buses.
-import { createScore, renderCue } from "./score.js";
-import { state, player, enemies } from "./state.js";
+// event, see the table there) to the sounds below. Two kinds of sound fill
+// `buffers`: recorded clips fetched from assets/audio, and sounds built from
+// arithmetic by soundWorker.js. Until one has arrived, a plain synth note plays
+// instead, through the same buses.
+import { createScore } from "./score.js";
+import { state, player, enemies, waveState } from "./state.js";
 import { on } from "./events.js";
 
 let AC = null;
@@ -17,18 +19,17 @@ export function setMuted(value) {
 }
 let sfxBus = null;
 let ambBus = null;
+let hall = null;
 
-// name -> { files, vol, cap, pitch [min,max] rate multiplier, bus, lp Hz,
+// name -> { files (recorded) or built (from soundbank.js), vol, cap,
+//           pitch [min,max] rate multiplier, bus, lp Hz,
 //           slice seconds played from a random offset, ramp rate end,
 //           dist: attenuate by nearest-enemy distance, duck: dip ambience }
 const SOUNDS = {
-  ambSurf: { files: ["amb-surf"], vol: 0.5, cap: 1, bus: "amb", loop: true },
-  ambWind: { files: ["amb-wind"], vol: 0.28, cap: 1, bus: "amb", loop: true },
-  gull: {
-    files: ["gull-1", "gull-2", "gull-3"],
-    vol: 0.16,
+  farBell: {
+    built: ["far-bell-1", "far-bell-2", "far-bell-3"],
+    vol: 0.34,
     cap: 1,
-    pitch: [0.92, 1.08],
     bus: "amb",
   },
   stepDry: {
@@ -37,11 +38,11 @@ const SOUNDS = {
     cap: 2,
     pitch: [0.94, 1.06],
   },
-  stepWet: {
-    files: ["step-wet-1", "step-wet-2"],
-    vol: 0.32,
+  stepCloud: {
+    built: ["cloud-step-1", "cloud-step-2", "cloud-step-3"],
+    vol: 0.6,
     cap: 2,
-    pitch: [0.94, 1.06],
+    pitch: [0.92, 1.08],
   },
   land: {
     files: ["jump-land", "jump-land-2"],
@@ -49,21 +50,21 @@ const SOUNDS = {
     cap: 2,
     pitch: [0.95, 1.05],
   },
-  splashSmall: {
-    files: ["splash-small"],
-    vol: 0.4,
+  puff: {
+    built: ["puff-1", "puff-2", "puff-3"],
+    vol: 0.5,
     cap: 4,
-    pitch: [0.92, 1.1],
+    pitch: [0.9, 1.12],
   },
-  splashBig: {
-    files: ["splash-big"],
-    vol: 0.55,
+  gust: { built: ["gust"], vol: 0.55, cap: 4, pitch: [0.9, 1.12] },
+  billow: {
+    built: ["billow"],
+    vol: 0.8,
     cap: 2,
-    pitch: [0.9, 1.05],
+    pitch: [0.92, 1.06],
     duck: true,
   },
-  hitWet: { files: ["hit-wet"], vol: 0.34, cap: 4, pitch: [0.9, 1.15] },
-  steam: { files: ["steam"], vol: 0.34, cap: 3, pitch: [0.92, 1.08] },
+  sigh: { built: ["sigh"], vol: 0.5, cap: 3, pitch: [0.92, 1.1] },
   weld: {
     files: ["weld"],
     vol: 0.5,
@@ -87,11 +88,11 @@ const SOUNDS = {
     slice: 0.45,
     ramp: 1.6,
   },
-  gurgle: {
-    files: ["gurgle"],
-    vol: 0.36,
+  murmur: {
+    built: ["murmur-1", "murmur-2", "murmur-3"],
+    vol: 0.5,
     cap: 3,
-    pitch: [0.85, 1.15],
+    pitch: [0.9, 1.12],
     dist: true,
   },
   growl: {
@@ -120,7 +121,7 @@ const SOUNDS = {
   },
 };
 const GLOBAL_CAP = 24;
-const buffers = new Map(); // file base name -> AudioBuffer
+const buffers = new Map(); // clip or built sound name -> AudioBuffer
 const voices = new Map(); // sound name -> active count
 // Hold the JS source through its ended callback even during a GC.
 const activeVoices = new Set();
@@ -154,14 +155,22 @@ const foreground = new Set([
   "nova",
   "stasis",
   "surge",
+  "dawn",
 ]);
-const cues = new Map();
+const cues = new Map(); // name -> { count, last }
+// Transpositions, in semitones, that keep a cue inside the score's key.
+const COMBO_STEPS = [0, 0, 5, 5, 7, 7, 12];
+const GATE_STEPS = [0, 2, 5, 7, 10, 12];
+// Variation for sounds of our own, apart from the game's random stream.
+let dice = 48271;
+const chance = () => (dice = Math.imul(dice, 48271) & 0x7fffffff) / 0x7fffffff;
 
 export function setMusicEnabled(value) {
   musicEnabled = value;
-  if (!value) score?.stop();
+  conduct();
 }
 export function playCue(name, gateIndex = 0) {
+  if (name === "win" || name === "loss") won = name === "win";
   if (name === "menu" && AC?.state === "suspended" && !muted) {
     AC.resume()
       .then(() => {
@@ -172,21 +181,22 @@ export function playCue(name, gateIndex = 0) {
   }
   if (!AC || AC.state !== "running" || muted || activeVoices.size >= GLOBAL_CAP)
     return false;
+  const buffer = buffers.get("cue-" + name);
+  if (!buffer) return false;
   let cue = cues.get(name);
-  if (!cue) {
-    const buffer = renderCue(AC, name);
-    if (!buffer) return false;
-    cue = { buffer, count: 0, last: -Infinity };
-    cues.set(name, cue);
-  }
+  if (!cue) cues.set(name, (cue = { count: 0, last: -Infinity }));
   const now = AC.currentTime;
   if (now - cue.last < 0.084) return false;
   const src = AC.createBufferSource();
-  src.buffer = cue.buffer;
-  if (name === "gate") src.playbackRate.value = 2 ** ((gateIndex % 6) / 12);
-  if (name === "kill")
-    src.playbackRate.value = 2 ** (Math.min(7, state.combo - 1) / 12);
-  if (name === "double" && player.jumps === 3) src.playbackRate.value = 1.26;
+  src.buffer = buffer;
+  let steps = 0;
+  if (name === "gate") steps = GATE_STEPS[gateIndex % 6];
+  if (name === "freed")
+    steps = COMBO_STEPS[Math.min(6, Math.max(0, state.combo - 1))];
+  if (name === "double" && player.jumps === 3) steps = 5;
+  if (name === "jump" || name === "dash" || name === "hit")
+    steps = chance() - 0.5;
+  src.playbackRate.value = 2 ** (steps / 12);
   src.connect(sfxBus);
   if (foreground.has(name)) score?.duck();
   countVoice(src, name);
@@ -194,6 +204,77 @@ export function playCue(name, gateIndex = 0) {
   cue.count++;
   cue.last = now;
   return true;
+}
+
+// ----- which music, and when -----
+let asked = null;
+let won = false;
+let heat = 0.4;
+// Asking for a mood holds until play moves on, so a forgotten call can never
+// leave the wrong music running.
+const moment = () => `${state.mode} ${state.game} ${state.wave}`;
+
+/**
+ * Tell the score what is happening. It crossfades; calling it every frame is fine.
+ * A call holds until the mode or the wave changes. After that, and whenever
+ * nobody has called, the music follows the action by itself.
+ * @param {"title" | "scene" | "explore" | "battle" | "boss" | "hush" | "dawn"} mood
+ * @param {number} [intensity] 0 to 1.
+ */
+export function setMood(mood, intensity = 0.5) {
+  asked = { mood, intensity, during: moment() };
+}
+function musicNow() {
+  if (asked?.during === moment()) return asked;
+  asked = null;
+  if (state.mode === "title") return { mood: "title", intensity: 0.5 };
+  if (state.mode === "end")
+    return won
+      ? { mood: "dawn", intensity: 1 }
+      : { mood: "scene", intensity: 0.2 };
+  if (state.mode !== "play") return { mood: "scene", intensity: 0.5 };
+  if (state.game === "rush")
+    return { mood: "battle", intensity: player.onGround ? 0.5 : 0.72 };
+  let alive = 0;
+  for (const e of enemies) {
+    if (e.dead) continue;
+    if (e.boss)
+      return {
+        mood: "boss",
+        intensity: [0.3, 0.35, 0.65, 1][e.phaseIndex || 0],
+      };
+    alive++;
+  }
+  if (!alive && !waveState.pending) return { mood: "explore", intensity: 0.5 };
+  const wave = Math.min(5, state.wave);
+  return {
+    mood: "battle",
+    intensity: Math.min(
+      1,
+      0.18 + 0.04 * wave + 0.08 * alive + (state.overdrive > 0 ? 0.2 : 0),
+    ),
+  };
+}
+// The score writes itself about half a second ahead of the audio clock. This
+// runs on its own slow timer, so the title has music while no frames are drawn
+// and a dropped frame never drops a beat.
+const LOOKAHEAD = 0.6;
+function conduct() {
+  if (!score) return;
+  if (
+    !musicEnabled ||
+    state.mode === "pause" ||
+    document.hidden ||
+    AC.state !== "running"
+  ) {
+    score.stop();
+    return;
+  }
+  const { mood, intensity } = musicNow();
+  heat += (intensity - heat) * 0.2;
+  score.set(mood, asked ? intensity : heat, state.arena);
+  score.start();
+  score.tick(AC.currentTime + LOOKAHEAD);
 }
 
 export function updateAudio(dt) {
@@ -204,7 +285,7 @@ export function updateAudio(dt) {
     lastPhase = 0;
   }
   if (!dt || ending || state.mode === "pause" || document.hidden) {
-    score?.stop(ending);
+    if (!dt) conduct();
     return;
   }
   if (AC.state !== "running") return;
@@ -220,44 +301,105 @@ export function updateAudio(dt) {
   if (pattern >= 0 && pattern !== lastPattern) playCue(calls[pattern]);
   lastPattern = pattern;
   lastPhase = phase;
-  if (!musicEnabled) return;
-  const pressure =
-    state.mode === "upgrade"
-      ? 0
-      : state.game === "rush"
-        ? player.onGround
-          ? 2
-          : 3
-        : phase
-          ? phase + 1
-          : enemies.length >= 5
-            ? 2
-            : 1;
-  score ??= createScore(AC, master);
-  score.play(state.arena, pressure);
+}
+
+// ----- voices -----
+// How often each speaker may start a syllable (s), how loud, and how far their
+// pitch wanders in semitones. Dialogue types faster than anyone talks, so most
+// calls are let go by.
+const SPEECH = {
+  renae: { gap: 0.115, vol: 0.62, lilt: 2.2 },
+  ember: { gap: 0.1, vol: 0.52, lilt: 3.2 },
+  sinag: { gap: 0.15, vol: 0.72, lilt: 1.6 },
+  basti: { gap: 0.125, vol: 0.62, lilt: 1.9 },
+  hush: { gap: 0.36, vol: 0.62, lilt: 0.9 },
+};
+const speech = { who: "", last: -Infinity, count: 0, vowel: 0, rest: 0 };
+
+/**
+ * Decide whether `speaker` starts a syllable at `now`, and which one.
+ * @returns {{ clip: string, rate: number, gain: number } | null}
+ */
+export function nextSyllable(speaker, now) {
+  const voice = SPEECH[speaker];
+  if (!voice) return null;
+  const since = now - speech.last;
+  if (speech.who !== speaker || since > 0.5 || since < 0) {
+    speech.who = speaker;
+    speech.count = 0;
+    speech.rest = 0;
+  } else if (since < voice.gap * (1 + speech.rest)) return null;
+  speech.last = now;
+  // Never the same vowel twice running.
+  speech.vowel = (speech.vowel + 1 + Math.floor(chance() * 5)) % 6;
+  const beat = speech.count++;
+  // A phrase starts high and settles, with a lift every few syllables. Some
+  // syllables lean longer, so the line has words in it instead of ticks.
+  speech.rest = beat % 4 === 3 ? 0.9 : chance() * 0.35;
+  const fall = Math.max(-1, 0.6 - 0.16 * beat);
+  const accent = beat % 4 === 0 ? 0.35 : beat % 2 ? -0.2 : 0;
+  const steps = voice.lilt * (fall + accent + 0.45 * (chance() - 0.5));
+  return {
+    clip: `voice-${speaker}-${speech.vowel}`,
+    rate: 2 ** (steps / 12),
+    gain: voice.vol * (beat % 4 === 0 ? 1 : 0.78),
+  };
+}
+/**
+ * One soft syllable of a speaker's voice, called as dialogue types on.
+ * Calling it for every letter is fine: it keeps its own rhythm.
+ * @param {"renae" | "ember" | "sinag" | "basti" | "hush"} speaker
+ */
+export function speak(speaker) {
+  if (!AC || AC.state !== "running" || muted) return;
+  if (activeVoices.size >= EFFECT_CAP) return;
+  const said = nextSyllable(speaker, AC.currentTime);
+  const buffer = said && buffers.get(said.clip);
+  if (!buffer) return;
+  const src = AC.createBufferSource();
+  src.buffer = buffer;
+  src.playbackRate.value = said.rate;
+  const gain = AC.createGain();
+  gain.gain.value = said.gain;
+  src.connect(gain).connect(sfxBus);
+  if (speaker === "hush") gain.connect(hall);
+  countVoice(src, "voice");
+  src.start();
 }
 
 function createContext() {
   if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
   return AC;
 }
+/** The mixing desk. Also used to render the soundtrack offline. */
+export function buildMixer(a) {
+  const out = a.createGain();
+  out.gain.value = 0.9;
+  const limiter = a.createDynamicsCompressor();
+  limiter.threshold.value = -12;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.003;
+  limiter.release.value = 0.25;
+  out.connect(limiter);
+  limiter.connect(a.destination);
+  const effects = a.createGain();
+  effects.connect(out);
+  const air = a.createGain();
+  air.gain.value = 0;
+  air.connect(out);
+  // Everything shares one room; its echo arrives with the built sounds.
+  const room = a.createConvolver();
+  room.connect(out);
+  const send = a.createGain();
+  send.gain.value = 0.16;
+  effects.connect(send).connect(room);
+  return { master: out, sfxBus: effects, ambBus: air, hall: room };
+}
 function ensureGraph() {
   const a = createContext();
   if (!master) {
-    master = a.createGain();
-    master.gain.value = muted ? 0 : 0.9;
-    const limiter = a.createDynamicsCompressor();
-    limiter.threshold.value = -12;
-    limiter.ratio.value = 12;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.25;
-    master.connect(limiter);
-    limiter.connect(a.destination);
-    sfxBus = a.createGain();
-    sfxBus.connect(master);
-    ambBus = a.createGain();
-    ambBus.gain.value = 0;
-    ambBus.connect(master);
+    ({ master, sfxBus, ambBus, hall } = buildMixer(a));
+    if (muted) master.gain.value = 0;
   }
   return a;
 }
@@ -301,8 +443,20 @@ function initAudio() {
         } else setTimeout(() => loadWhenPlayEnabled(triesLeft - 1), 250);
       };
       loadWhenPlayEnabled(240);
+      // Browsers keep sound off until the first touch or key. The title theme
+      // starts there, without waiting for Play.
+      const wake = () => {
+        for (const type of ["pointerup", "keydown"])
+          removeEventListener(type, wake, true);
+        if (AC.state === "suspended")
+          AC.resume()
+            .then(startAmbience)
+            .catch(() => {});
+      };
+      for (const type of ["pointerup", "keydown"])
+        addEventListener(type, wake, true);
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) score?.stop();
+        conduct();
         if (!ambBus || !ambienceOn) return;
         ambBus.gain.linearRampToValueAtTime(
           document.hidden ? 0 : AMB_LEVEL,
@@ -313,7 +467,7 @@ function initAudio() {
       on("shot", ({ weapon }) => {
         if (weapon === 2) playCue("burst");
       });
-      on("kill", () => playCue("kill"));
+      on("kill", () => playCue("freed"));
       on("land", ({ speed }) => {
         if (speed > 2)
           playSound("land", { vol: Math.min(1, 0.35 + speed / 14) });
@@ -347,8 +501,8 @@ async function fetchBuffer(file) {
 function ensureLoaded() {
   if (loadStarted || !AC) return;
   loadStarted = true;
-  const files = [...new Set(Object.values(SOUNDS).flatMap((s) => s.files))];
-  for (const file of files) {
+  const files = Object.values(SOUNDS).flatMap((s) => s.files || []);
+  for (const file of new Set([...files, WIND_CLIP])) {
     fetchBuffer(file)
       .then((buffer) => {
         buffers.set(file, buffer);
@@ -356,35 +510,97 @@ function ensureLoaded() {
       })
       .catch(() => {}); // synth fallback stays in place for this clip
   }
+  buildBank();
+}
+
+const zones = new Map();
+/** File one piece of the bank from soundbank.js. */
+export function receive(a, piece, clips, instruments) {
+  const { kind, name, note, loop, rate, channels } = piece;
+  const buffer = a.createBuffer(channels.length, channels[0].length, rate);
+  channels.forEach((data, i) => buffer.copyToChannel(data, i));
+  if (kind === "clip") clips.set(name, buffer);
+  if (kind === "zone") {
+    if (!instruments.has(name)) instruments.set(name, []);
+    instruments.get(name).push({ note, loop, buffer });
+  }
+  return buffer;
+}
+function filePiece(piece) {
+  if (piece.kind === "done") return;
+  const buffer = receive(AC, piece, buffers, zones);
+  if (piece.name === "cloud-wind") startAmbience();
+  // The room comes last of what the title needs, so the music can begin.
+  if (piece.kind === "room") {
+    hall.buffer = buffer;
+    score = createScore(AC, master, { zones, hall });
+    setInterval(conduct, 120);
+    conduct();
+  }
+}
+function buildBank() {
+  // Browsers without module workers build the bank here, a piece at a time.
+  const buildHere = async () => {
+    const { buildSounds } = await import("./soundbank.js");
+    for (const piece of buildSounds(AC.sampleRate)) {
+      filePiece(piece);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+  };
+  try {
+    const worker = new Worker(new URL("./soundWorker.js", import.meta.url), {
+      type: "module",
+    });
+    let heard = false;
+    worker.onmessage = ({ data }) => {
+      heard = true;
+      filePiece(data);
+      if (data.kind === "done") worker.terminate();
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      worker.terminate();
+      if (!heard) buildHere().catch(() => {});
+    };
+    worker.postMessage(AC.sampleRate);
+  } catch (e) {
+    buildHere().catch(() => {});
+  }
 }
 
 const AMB_LEVEL = 0.55;
+const WIND_CLIP = "amb-wind";
+// Wind over the clouds: a slow built layer, with real wind in grass on the isle.
+const WIND_LAYERS = [
+  ["cloud-wind", 0.62],
+  [WIND_CLIP, 0.16],
+];
 function startAmbience() {
   if (ambienceOn || !AC || AC.state !== "running") return;
-  if (!buffers.has("amb-surf") || !buffers.has("amb-wind")) return;
+  if (WIND_LAYERS.some(([name]) => !buffers.has(name))) return;
   ambienceOn = true;
-  for (const name of ["ambSurf", "ambWind"]) {
-    const def = SOUNDS[name];
+  for (const [name, vol] of WIND_LAYERS) {
     const src = AC.createBufferSource();
-    src.buffer = buffers.get(def.files[0]);
+    src.buffer = buffers.get(name);
     src.loop = true;
     const g = AC.createGain();
-    g.gain.value = def.vol;
+    g.gain.value = vol;
     src.connect(g);
     g.connect(ambBus);
     src.start(0, Math.random() * 4);
   }
   ambBus.gain.linearRampToValueAtTime(AMB_LEVEL, AC.currentTime + 2);
-  const gull = () => {
+  // Now and then, a bell from an isle too far away to see.
+  const farBell = () => {
     setTimeout(
       () => {
-        if (!document.hidden) playSound("gull");
-        gull();
+        if (!document.hidden && state.mode !== "pause") playSound("farBell");
+        farBell();
       },
-      7000 + Math.random() * 14000,
+      14000 + Math.random() * 20000,
     );
   };
-  gull();
+  farBell();
 }
 function duckAmbience() {
   if (!ambienceOn || !ambBus) return;
@@ -408,7 +624,7 @@ function distGain() {
   return best === Infinity ? 0.6 : Math.min(1, Math.max(0.12, 7 / (7 + best)));
 }
 
-// Plays one recorded sound; returns false when nothing played (not loaded
+// Plays one sound from the table; returns false when nothing played (not loaded
 // yet, or the voice cap is hit) so callers can fall back to the synth.
 function playSound(name, opts = {}) {
   try {
@@ -416,10 +632,11 @@ function playSound(name, opts = {}) {
     if (!def || !AC || AC.state !== "running") return false;
     if ((voices.get(name) || 0) >= def.cap || activeVoices.size >= EFFECT_CAP)
       return false;
-    const index = Math.floor(Math.random() * def.files.length);
+    const names = def.files || def.built;
+    const index = Math.floor(Math.random() * names.length);
     let buffer;
-    for (let i = 0; i < def.files.length && !buffer; i++)
-      buffer = buffers.get(def.files[(index + i) % def.files.length]);
+    for (let i = 0; i < names.length && !buffer; i++)
+      buffer = buffers.get(names[(index + i) % names.length]);
     if (!buffer) return false;
     const src = AC.createBufferSource();
     src.buffer = buffer;
@@ -460,8 +677,9 @@ function playSound(name, opts = {}) {
   }
 }
 
-function stepSound(wet) {
-  playSound(wet ? "stepWet" : "stepDry");
+/** @param {boolean} inClouds */
+function stepSound(inClouds) {
+  playSound(inClouds ? "stepCloud" : "stepDry");
 }
 
 // ---- original synth, now through the sfx bus (fallback + musical UI) ----
@@ -530,44 +748,38 @@ function beep(f, d, type = "square", vol = 0.06, slide = 0) {
     return;
   }
   if (type === "triangle")
-    // kill confirm: wet burst + gurgle
-    played =
-      playSound("hitWet", { vol: s, pitch: 1.1 }) &&
-      playSound("gurgle", { vol: s * 0.7, noDist: true });
+    played = playSound("puff", { vol: s * 0.8, pitch: 0.85 }); // kill confirm, under the "freed" cue
   else if (f >= 940 && f <= 1260 && type === "square" && vol <= 0.05)
-    played = playSound("click", { vol: s, pitch: 1.35 }); // Gusher warning
+    played = playSound("click", { vol: s, pitch: 1.35 }); // Sweller warning
   else if (f >= 690 && f <= 1120 && type === "sine" && !slide)
     played = playSound("charge", { vol: s }); // solar charging hum
   else if (f >= 895 && f <= 905)
     played = playSound("switchClick", { vol: s }); // empty charge
   else if (f >= 870 && f <= 890 && vol <= 0.04)
-    played = playSound("gurgle", { vol: s, pitch: 1.4 }); // Surfer windup
+    played = playSound("murmur", { vol: s, pitch: 1.4 }); // Darter windup
   else if (f >= 490 && f <= 510 && type === "sine")
-    played = playSound("splashBig", { vol: s }); // Gusher burst body
+    played = playSound("billow", { vol: s }); // Sweller burst body
   else if ((f >= 490 && f <= 510) || (f >= 340 && f <= 360))
     played = playSound("switchClick", { vol: s, pitch: f < 400 ? 0.8 : 1 });
   else if (f >= 590 && f <= 610 && type === "sine")
-    // evaporation: steam over a small splash
-    played =
-      playSound("steam", { vol: s }) &&
-      playSound("splashSmall", { vol: s * 0.6 });
+    played = playSound("sigh", { vol: s }); // the dusk leaving a creature
   else if (f >= 310 && f <= 330 && type === "sawtooth")
-    played = playSound("splashSmall", { vol: s * 0.8, pitch: 0.7 }); // water jet
+    played = playSound("gust", { vol: s * 0.8 }); // Spitter shot
   else if (f >= 290 && f <= 310 && type === "sine")
     played = playSound("land", { vol: s * 0.7, pitch: 1.1 }); // jump
   else if (f >= 410 && f <= 430 && type === "sine")
     played = playSound("land", { vol: s * 0.7, pitch: 1.3 }); // double jump
   else if (f >= 195 && f <= 205 && type === "sine")
-    played = playSound("stepWet", { vol: s, pitch: 0.75 }); // slide on sand
+    played = playSound("stepDry", { vol: s, pitch: 0.75 }); // slide on sand
   else if (f >= 170 && f <= 270 && type === "sine")
-    played = playSound("splashSmall", { vol: s * 0.8, pitch: 0.7 }); // Sponge body
+    played = playSound("gust", { vol: s * 0.8, pitch: 0.7 }); // Sponge body
   else if (f >= 130 && f <= 150 && type === "sawtooth" && slide > 0)
     played = playSound("growl", { vol: s }); // Brute windup
   else if (f >= 130 && f <= 150 && type === "sawtooth")
     // player hurt: body thud (distance would lie, so pin it near)
     played = playSound("slam", { vol: s * 0.8, pitch: 1.6, noDist: true });
   else if (f >= 230 && f <= 250 && type === "sawtooth" && slide > 0)
-    played = playSound("steam", { vol: s * 0.8, pitch: 0.55 }); // Surfer dash
+    played = playSound("gust", { vol: s * 0.9, pitch: 0.75 }); // Darter dash
   if (!played) synthBeep(f, d, type, vol, slide);
 }
 let lastHit = -Infinity;
@@ -580,21 +792,21 @@ function noiseHit(d = 0.18, vol = 0.12, fc = 2500) {
     played = playSound("weld", { vol: s });
     played = playSound("sizzle", { vol: s * 0.8 }) || played;
   } else if (d <= 0.05 && fc >= 1400)
-    played = playSound("hitWet", { vol: s, pitch: 1.15 }); // kill burst
+    played = playSound("puff", { vol: s, pitch: 1.15 }); // kill burst
   else if (fc >= 2500) {
     if (AC.currentTime - lastHit < 0.081) return;
     lastHit = AC.currentTime;
-    played = playSound("hitWet", { vol: s * 0.66 }); // monster takes damage
+    played = playSound("puff", { vol: s * 0.66 }); // monster takes damage
   } else if (fc <= 400) {
     // Brute slam: recorded body fall pitched down + synthesized sub thump
     played = playSound("slam", { vol: s });
     synthBeep(72, 0.35, "sine", 0.16 * Math.min(1.5, s), -38);
   } else if (d >= 0.3 && fc >= 800 && fc <= 1000)
-    played = playSound("splashBig", { vol: s }); // Gusher burst
+    played = playSound("billow", { vol: s }); // Sweller burst
   else if (d >= 0.25 && fc >= 1100 && fc <= 1300)
-    played = playSound("steam", { vol: s }); // evaporation
+    played = playSound("sigh", { vol: s, pitch: 0.8 }); // set free
   else if (fc >= 600 && fc <= 800)
-    played = playSound("splashSmall", { vol: s, pitch: 0.8 }); // Sponge Burst
+    played = playSound("puff", { vol: s, pitch: 0.7 }); // Sponge Burst
   else if (fc >= 850 && fc <= 950 && d < 0.15)
     played = playSound("click", { vol: s, pitch: 0.7 }); // shield absorbs
   if (!played) synthNoise(d, vol, fc);
@@ -656,13 +868,22 @@ function setHeatRayLoop(on) {
   return false;
 }
 
-// Test/capture hooks: which clips are in, how many voices are live, the caps,
+// Test/capture hooks: which sounds are in and which should be, how many voices are live, the caps,
 // and the master node (so a recorder can tap the mix inside the page).
 function audioDebug() {
   return {
     ext: EXT,
     state: AC ? AC.state : "none",
     loaded: [...buffers.keys()].sort(),
+    recorded: Object.values(SOUNDS)
+      .flatMap((s) => s.files || [])
+      .concat(WIND_CLIP),
+    expected: [
+      ...new Set([
+        ...Object.values(SOUNDS).flatMap((s) => s.files || s.built),
+        ...WIND_LAYERS.map(([name]) => name),
+      ]),
+    ],
     sounds: Object.keys(SOUNDS),
     caps: Object.fromEntries(
       Object.entries(SOUNDS).map(([k, v]) => [k, v.cap]),
@@ -690,16 +911,3 @@ export {
   setHeatRayLoop,
   audioDebug,
 };
-
-/**
- * Tell the score what is happening. It crossfades; calling it every frame is fine.
- * @param {"title" | "scene" | "explore" | "battle" | "boss" | "hush" | "dawn"} _mood
- * @param {number} [_intensity] 0 to 1.
- */
-export function setMood(_mood, _intensity = 0.5) {}
-
-/**
- * One soft syllable of a speaker's voice, called as dialogue types on.
- * @param {"renae" | "ember" | "sinag" | "basti" | "hush"} _speaker
- */
-export function speak(_speaker) {}

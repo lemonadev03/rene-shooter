@@ -32,7 +32,7 @@ test("every wave lists waveCount kinds, all valid kind IDs", () => {
   }
 });
 
-test("wave 1 spawns only droplets and surfers", () => {
+test("wave 1 spawns only Wisps and Darters", () => {
   for (const kind of waveKinds(1)) assert.ok(kind === 0 || kind === 3);
 });
 
