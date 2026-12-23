@@ -110,7 +110,7 @@ export function initSunfall() {
           ? "Sunfall ready"
           : "V   /   Sunfall ready",
       );
-    } else if (air) notice("Airborne kill  +" + SUN_AIR + "%");
+    } else if (air) notice("Freed in midair  +" + SUN_AIR + "%");
   });
   addEventListener("keydown", (e) => {
     if (e.code === "KeyV" && !e.repeat && !e.metaKey && !e.altKey && !e.ctrlKey)
@@ -149,7 +149,7 @@ export function resetSunfall() {
 function cast() {
   if (state.mode !== "play" || state.game === "rush" || age >= 0) return;
   if (state.sun < SUN_CAP) {
-    notice("Airborne kills charge Sunfall faster");
+    notice("Free creatures in midair to charge Sunfall faster");
     return;
   }
   let best = -Infinity;

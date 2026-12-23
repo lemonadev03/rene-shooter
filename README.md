@@ -1,6 +1,6 @@
 # Renae: Carry the Sun
 
-![Sunbreak Isle at midday](assets/og-renae.jpg)
+![Renae stands on a rock above a sea of clouds, facing an eclipsed sun among floating isles and hot-air balloons, with the title Renae: Carry the Sun](assets/og-renae.jpg)
 
 [Play the published game](https://lemonadev03.github.io/rene-shooter/)
 
