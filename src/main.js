@@ -502,6 +502,8 @@ drawTitle(1);
 $("title").classList.add("live");
 loadingStage(100);
 markRenderingReady();
+// Loading writes its own label. A returning player gets Continue.
+refreshTitle();
 
 let frame = 0;
 let previousTime = performance.now();

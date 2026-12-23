@@ -1416,7 +1416,11 @@ const visitLantern = async (page, index) => {
     player.pos.set(x - 0.8, groundAt(x, z), z);
     player.vel.set(0, 0, 0);
   }, index);
-  await page.locator("#interact:visible").waitFor({ timeout: 10000 });
+  // Let the prompt catch up with the move.
+  await waitGameTime(page, 0.1);
+  await page
+    .locator("#interact:visible", { hasText: "the lantern" })
+    .waitFor({ timeout: 10000 });
 };
 /** Free the Hush: a clear of the last wave, from wherever the run is. */
 const finishCampaign = (page) =>
@@ -1436,11 +1440,6 @@ const goHome = async (page) => {
     await page.keyboard.press("p");
   await page.locator(".home:visible").click();
 };
-const reload = async (page, hasTouch) => {
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await bootPage(page, hasTouch);
-};
-
 const storyGroup = (browser) =>
   withDesktopPage(browser, async (page) => {
     const group = "story";
@@ -1549,7 +1548,8 @@ const storyGroup = (browser) =>
         await page.evaluate(() => {
           window.__game.player.pos.set(7.4, 0, -0.9);
         });
-        await page.locator("#interact:visible").click();
+        await page.locator("#interact:visible").waitFor();
+        await page.keyboard.press("t");
         const left = await page.evaluate(() => window.__game.rest.left);
         const talk = TALKS[0].talks[0];
         assert.equal(
@@ -1589,7 +1589,7 @@ const storyGroup = (browser) =>
           window.__game.state.water,
         ]);
         assert.deepEqual(told, [LANTERNS[0][0], 100]);
-        await reload(page, false);
+        await bootPage(page, false);
         assert.deepEqual(
           await page.evaluate(() => window.__game.progress.lanterns),
           [true, ...Array(8).fill(false)],
@@ -1712,7 +1712,7 @@ const storyGroup = (browser) =>
             }),
           ),
         );
-        await reload(page, false);
+        await bootPage(page, false);
         assert.match(await page.locator("#playBtn").textContent(), /Continue/);
         assert.equal(
           await page.locator("#chapterName").textContent(),

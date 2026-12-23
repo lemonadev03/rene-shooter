@@ -26,7 +26,9 @@ export const lightBrazier = async (page) => {
     timeout: 30000,
   });
   await page.evaluate(() => window.__game.player.pos.set(0, 0, 1.2));
-  await page.locator("#interact:visible").waitFor({ timeout: 10000 });
+  await page
+    .locator("#interact:visible", { hasText: "Light the brazier" })
+    .waitFor({ timeout: 10000 });
   await page.keyboard.press("t");
   await page.waitForFunction(() => window.__game.rest.lit);
 };

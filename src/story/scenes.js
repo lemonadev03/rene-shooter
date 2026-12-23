@@ -11,6 +11,8 @@
  * @property {[Point, Point]} at Point it looks at, from and to.
  * @property {number | [number, number]} fov Vertical field of view (degrees).
  * @property {number} seconds Length of the move.
+ * @property {boolean} [pair] Keep both people in frame on a tall screen.
+ * @property {number} [tall] Move the aim by this much in X on a tall screen (m).
  *
  * @typedef {"renae" | "sinag" | "basti" | "hush"} Actor
  * @typedef {object} Mark
@@ -205,6 +207,7 @@ export const SCENES = {
         ],
         fov: 40,
         seconds: 9,
+        pair: true,
       },
       {
         line: 5,
@@ -370,6 +373,7 @@ export const SCENES = {
         ],
         fov: 40,
         seconds: 14,
+        pair: true,
       },
     ],
     cues: {
@@ -403,6 +407,7 @@ export const SCENES = {
         ],
         fov: 38,
         seconds: 10,
+        pair: true,
       },
       {
         line: 1,
@@ -489,6 +494,7 @@ export const SCENES = {
         ],
         fov: 39,
         seconds: 10,
+        pair: true,
       },
       {
         line: 1,
@@ -605,6 +611,7 @@ export const SCENES = {
         ],
         fov: [44, 52],
         seconds: 26,
+        tall: -3,
       },
     ],
     cues: {

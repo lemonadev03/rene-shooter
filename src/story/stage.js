@@ -178,14 +178,20 @@ function focus(what) {
 const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 
 /** Frame a shot, widening on tall screens so the people still fit. */
-function frame(eyePair, atPair, fovPair, t) {
+function frame({ eye: eyePair, at: atPair, fov: fovPair, pair, tall }, t) {
   const k = reduced.matches ? 1 : ease(Math.min(1, Math.max(0, t)));
   eye.set(...eyePair[0]).lerp(point.set(...eyePair[1]), k);
   at.set(...atPair[0]).lerp(point.set(...atPair[1]), k);
   const [a, b] = Array.isArray(fovPair) ? fovPair : [fovPair, fovPair];
   let fov = a + (b - a) * k;
-  const tall = Math.min(1.75, Math.max(1, 1.2 / camera.aspect));
-  fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * tall) * 360) / Math.PI;
+  const wider = Math.min(1.75, Math.max(1, 1.2 / camera.aspect));
+  fov = (Math.atan(Math.tan((fov * Math.PI) / 360) * wider) * 360) / Math.PI;
+  if (wider > 1 && tall) at.x += tall;
+  // Two people need more room than the lens alone can give.
+  if (pair) {
+    const back = Math.max(1, 1.35 / 1.75 / camera.aspect);
+    eye.sub(at).multiplyScalar(back).add(at);
+  }
   if (!reduced.matches) {
     // A breath of movement, so a held shot is never a still.
     eye.x += Math.sin(time * 0.37) * 0.012;
@@ -203,7 +209,7 @@ function frame(eyePair, atPair, fovPair, t) {
 export function moveCamera(dt) {
   if (!shot) return;
   clock += dt;
-  frame(shot.eye, shot.at, shot.fov, clock / shot.seconds);
+  frame(shot, clock / shot.seconds);
 }
 
 /** The title shot: Renae's silhouette over the clouds. */
@@ -228,11 +234,13 @@ export function moveTitle(dt) {
   // On tall screens she stands above the menu, in the middle.
   const tall = camera.aspect < 1.2;
   const shift = tall ? -3.4 : 0;
-  const lift = tall ? -1.9 : 0;
+  const lift = tall ? -0.3 : 0;
   frame(
-    TITLE.eye,
-    TITLE.at.map(([x, y, z]) => [x + shift, y + lift, z]),
-    TITLE.fov,
+    {
+      eye: TITLE.eye,
+      at: TITLE.at.map(([x, y, z]) => [x + shift, y + lift, z]),
+      fov: TITLE.fov,
+    },
     reduced.matches ? 1 : 0.5 + (sway - 0.5) * 0.9,
   );
 }

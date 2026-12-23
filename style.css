@@ -152,7 +152,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
 .dash em{font-style:normal;color:var(--gold)}
 #btnDash.charging{opacity:.55}
 #touchBtns{gap:6px;touch-action:none}
-#touchBtns button{width:58px;height:54px}
+#touchBtns button{width:58px;height:54px;padding:0}
 #touchBtns #btnFire{background:#cf384a}
 #touchBtns #btnDash{color:var(--gold)}
 @media(pointer:coarse){
@@ -288,7 +288,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #guide p,.touchHelp{font-size:14px;margin:10px 0 0;line-height:1.35}
  #guide p:first-child,.touchHelp{margin-top:0}
  #powerGuide{gap:4px;font-size:14px;margin-top:12px}
- #guide button.primary{min-width:130px;padding:7px 24px 12px;font-size:20px}
+ #guide button.primary{min-width:130px;padding:8px 24px;font-size:16px}
 }
 
 /* Arcade selector and race instruments */
@@ -439,7 +439,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
 #interact kbd{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:6px;background:var(--ember);color:#241503;font:700 16px var(--f-text)}
 #interact:not(.hidden)~#combatText:not(:empty){display:none}
 #beacon{position:absolute;transform:translate(-50%,-100%);display:grid;justify-items:center;gap:2px;font:600 15px var(--f-text);text-shadow:0 1px 4px #0f0c26;filter:drop-shadow(0 1px 3px #0f0c26)}
-#beacon[hidden]{display:none}
+#beacon[hidden],#interact:not(.hidden)~#beacon{display:none}
 #beacon svg{width:30px;height:30px}
 #radio,#lantern{position:absolute;left:50%;bottom:158px;transform:translateX(-50%);width:min(600px,calc(100vw - 32px));padding:12px 20px 14px;border-radius:10px;background:#0f0c26d1}
 #radioName{display:block;font:400 17px/1.2 var(--f-display);margin-bottom:3px}
@@ -456,6 +456,8 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #line{font-size:19px}
  #options{grid-template-columns:1fr}
  #choice{bottom:calc(var(--bar) + 16px)}
+ #hud #banner{left:calc(50% + 40px);min-width:0;width:calc(100vw - 104px);max-width:none}
+ #hud #banner h2{font-size:30px}
  #radio,#lantern{top:max(250px,33%);bottom:auto;width:calc(100vw - 24px);padding:10px 14px 12px}
  #radioLine{font-size:16px}
  #lanternLine{font-size:18px}
