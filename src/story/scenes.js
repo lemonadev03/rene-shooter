@@ -211,6 +211,7 @@ export const SCENES = {
         fov: 40,
         seconds: 9,
         pair: true,
+        lamp: [1.15, 1.95, 5.7],
       },
       {
         line: 5,

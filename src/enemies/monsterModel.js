@@ -19,20 +19,20 @@ function makeGlow(color, intensity, distance) {
 // rain cloud); this module adds the game-facing parts: glow anchor, HP bar,
 // shadows and pooling. Stage with telegraphs and the Undertow rig visible
 // for warmup, then select the appropriate variant on spawn.
-const barBack = new THREE.PlaneGeometry(0.9, 0.11);
-const barFill = new THREE.PlaneGeometry(0.86, 0.07);
+const barBack = new THREE.PlaneGeometry(0.72, 0.045);
+const barFill = new THREE.PlaneGeometry(0.7, 0.028);
 const trackMat = new THREE.MeshBasicMaterial({
-  color: 0x071126,
+  color: 0x0f0c26,
   transparent: true,
-  opacity: 0.75,
+  opacity: 0.6,
   side: THREE.DoubleSide,
 });
 const healthMat = new THREE.MeshBasicMaterial({
-  color: 0xff5533,
+  color: 0xffd9a0,
   side: THREE.DoubleSide,
 });
 const shieldMat = new THREE.MeshBasicMaterial({
-  color: 0x44faff,
+  color: 0xb9c4ff,
   side: THREE.DoubleSide,
 });
 const ring = new THREE.RingGeometry(0.93, 1, 64).rotateX(-Math.PI / 2);
@@ -71,7 +71,7 @@ function createMonster(kind) {
   });
   let glow = null;
   if (kind === 1) {
-    glow = makeGlow(0x38bdf8, 5, 7);
+    glow = makeGlow(0x7a66ff, 5, 7);
     glow.position.y = 1;
     g.add(glow);
   }
@@ -127,7 +127,7 @@ export function updateHealthBar(e) {
   const f = shield ? e.shieldHp / e.maxShield : e.hp / e.maxHp;
   e.hpBar.material = shield ? shieldMat : healthMat;
   e.hpBar.scale.x = f;
-  e.hpBar.position.x = -(1 - f) * 0.43;
+  e.hpBar.position.x = -(1 - f) * 0.35;
 }
 
 // On the low tier the mote and pool draws and the shadow pass over the sculpted

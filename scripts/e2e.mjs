@@ -1042,7 +1042,7 @@ const desktopRestarts = (browser) =>
           timeout: 30000,
         });
         await page.waitForTimeout(3200);
-        const ms = await bannerVisibleMs("WAVE 2");
+        const ms = await bannerVisibleMs("Wave 2");
         assert.ok(ms >= 2150 && ms <= 3500, `WAVE 2 visible for ${ms} ms`);
         return `${ms} ms`;
       },
@@ -1059,7 +1059,7 @@ const desktopRestarts = (browser) =>
         });
         await dieAndRestart(page);
         await page.waitForTimeout(3200);
-        const ms = await bannerVisibleMs("WAVE 1");
+        const ms = await bannerVisibleMs("Wave 1");
         assert.ok(ms >= 2150 && ms <= 3500, `WAVE 1 visible for ${ms} ms`);
         return `${ms} ms`;
       },
@@ -1920,7 +1920,7 @@ const mobileGroup = async (browser) => {
         const afterSponge = await snapshot();
         assert.equal(afterSponge.weapon, 2, "Sponge not selected");
         assert.deepEqual(afterSponge.on, [false, true]);
-        assert.match(afterSponge.ammo, /SPONGE/);
+        assert.match(afterSponge.ammo, /Sparks/);
         await page.touchscreen.tap(heat.x, heat.y);
         await waitGameTime(page, 0.3);
         const afterHeat = await snapshot();

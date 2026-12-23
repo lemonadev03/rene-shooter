@@ -119,10 +119,10 @@ export function spawnWave(n) {
       ? "Boss duel"
       : endless
         ? "ENDLESS " + n
-        : "WAVE " + n + " / " + FINAL_WAVE;
+        : "Wave " + n + " of " + FINAL_WAVE;
   const count = S.game === "duel" ? 1 : waveCount(n);
   waveState.pending = count;
-  if (S.game !== "duel") showBanner("WAVE " + n, WAVE_SUBS[template]);
+  if (S.game !== "duel") showBanner("Wave " + n, WAVE_SUBS[template]);
   beep(180, 0.25, "sawtooth", 0.07, -80);
   setTimeout(() => beep(240, 0.2, "sawtooth", 0.06, -60), 200);
   for (let i = 0; i < count; i++) {
@@ -183,7 +183,7 @@ export function updateWaves(dt, gameOver, travel) {
     waveState.clearT = 0;
     if (S.wave === FINAL_WAVE) gameOver(true);
     else if (S.wave > FINAL_WAVE) {
-      showBanner("WAVE CLEAR", "Next stop: " + ARENAS[waveArena(S.wave + 1)]);
+      showBanner("Wave clear", "Next stop: " + ARENAS[waveArena(S.wave + 1)]);
       waveState.nextTimer = scheduleTimer(() => {
         waveState.nextTimer = null;
         if (S.mode === "play") travel(S.wave + 1);
@@ -191,7 +191,7 @@ export function updateWaves(dt, gameOver, travel) {
     } else {
       S.hp = Math.min(MAX_HP, S.hp + WAVE_CLEAR_HP);
       S.water = Math.min(MAX_CHARGE, S.water + WAVE_CLEAR_CHARGE);
-      showBanner("WAVE CLEAR", "Light the brazier when you're ready.");
+      showBanner("Wave clear", "Light the brazier when you're ready.");
       startRest();
       waveHooks.clear(S.wave);
     }

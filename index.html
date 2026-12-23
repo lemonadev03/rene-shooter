@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <title>Renae: Carry the Sun</title>
-<meta name="description" content="Renae carries the last piece of the sun in her blaster. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser."/>
+<meta name="description" content="Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser."/>
 <meta name="author" content="lemonadev03"/>
 <meta name="robots" content="index,follow,max-image-preview:large"/>
 <meta name="referrer" content="strict-origin-when-cross-origin"/>
@@ -15,20 +15,20 @@
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Renae: Carry the Sun"/>
 <meta property="og:title" content="Renae: Carry the Sun"/>
-<meta property="og:description" content="Renae carries the last piece of the sun in her blaster. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser."/>
+<meta property="og:description" content="Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser."/>
 <meta property="og:url" content="https://lemonadev03.github.io/rene-shooter/"/>
 <meta property="og:image" content="https://lemonadev03.github.io/rene-shooter/assets/og-renae.jpg"/>
 <meta property="og:image:type" content="image/jpeg"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
-<meta property="og:image:alt" content="Sunbreak Bay at midday, with palms, a lighthouse and hot-air balloons over the water, and the title Renae: Carry the Sun"/>
+<meta property="og:image:alt" content="Sunbreak Isle above a sea of clouds, with palms, a lighthouse and hot-air balloons, and the title Renae: Carry the Sun"/>
 <meta property="og:locale" content="en_US"/>
 <!-- Twitter / X -->
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="Renae: Carry the Sun"/>
-<meta name="twitter:description" content="Renae carries the last piece of the sun in her blaster. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser."/>
+<meta name="twitter:description" content="Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser."/>
 <meta name="twitter:image" content="https://lemonadev03.github.io/rene-shooter/assets/og-renae.jpg"/>
-<meta name="twitter:image:alt" content="Sunbreak Bay at midday, with palms, a lighthouse and hot-air balloons over the water, and the title Renae: Carry the Sun"/>
+<meta name="twitter:image:alt" content="Sunbreak Isle above a sea of clouds, with palms, a lighthouse and hot-air balloons, and the title Renae: Carry the Sun"/>
 <!-- Icons / PWA -->
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png"/>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='80' font-size='80'>💦</text></svg>"/>
@@ -45,7 +45,7 @@
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net"/>
 <link rel="stylesheet" href="style.css"/>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"VideoGame","name":"Renae: Carry the Sun","url":"https://lemonadev03.github.io/rene-shooter/","image":"https://lemonadev03.github.io/rene-shooter/assets/og-renae.jpg","description":"Renae carries the last piece of the sun in her blaster. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser.","genre":["Shooter","First-person shooter","Browser game"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"Game","operatingSystem":"Any (WebGL)","playMode":"SinglePlayer","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"lemonadev03","url":"https://github.com/lemonadev03"}}
+{"@context":"https://schema.org","@type":"VideoGame","name":"Renae: Carry the Sun","url":"https://lemonadev03.github.io/rene-shooter/","image":"https://lemonadev03.github.io/rene-shooter/assets/og-renae.jpg","description":"Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser.","genre":["Shooter","First-person shooter","Browser game"],"gamePlatform":["Web browser","PC","Mobile"],"applicationCategory":"Game","operatingSystem":"Any (WebGL)","playMode":"SinglePlayer","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"lemonadev03","url":"https://github.com/lemonadev03"}}
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script id="fetch-preloads" type="application/json">
@@ -192,7 +192,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   <div id="hitmark">✕</div>
   <div class="top-left">
     <div id="location">Sunbreak Isle</div>
-    <div id="wavePill">WAVE 1</div>
+    <div id="wavePill">Wave 1</div>
     <div id="route" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="enemiesLeft">6 left</div>
     <div id="puStack"></div>
@@ -201,10 +201,10 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   <div id="boss" class="hidden"><div>The Hush <b id="phase"></b></div><div class="bar"><i id="bossHp"></i></div><i id="windup"></i><strong id="warning"></strong></div>
   <button id="pauseBtn" aria-label="Pause" title="Pause (P)">Ⅱ</button>
   <div class="top-right">
-    <div id="score">0</div><div class="label">SCORE</div>
+    <div id="score">0</div><div class="label">Score</div>
     <div id="combo"></div><div id="overdrive" class="hidden"><b>Overdrive</b><i></i></div>
   </div>
-  <div id="banner" class="hidden"><h2 id="bannerTitle">WAVE 1</h2><p id="bannerSub"></p></div>
+  <div id="banner" class="hidden"><h2 id="bannerTitle">Wave 1</h2><p id="bannerSub"></p></div>
   <div id="oceanWarn" class="hidden"></div>
   <div id="dmgVig"></div>
   <div class="bottom-left">
@@ -214,8 +214,8 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
     <div id="hint">Low charge. Find a gold ring.</div>
   </div>
   <div class="bottom-right">
-    <div id="ammo" role="status">HEAT RAY</div>
-    <div class="slots"><div class="slot on"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" fill="#fff"/></svg><small>1 Heat Ray</small></div><div class="slot" id="slotBurst"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,120a44,44,0,1,1,44-44A44.05,44.05,0,0,1,128,120Zm60,8a44,44,0,1,0,44,44A44.05,44.05,0,0,0,188,128ZM68,128a44,44,0,1,0,44,44A44.05,44.05,0,0,0,68,128Z" fill="#fff"/></svg><small>2 Sponge</small></div></div>
+    <div id="ammo" role="status">Sunbeam</div>
+    <div class="slots"><div class="slot on"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" fill="#fff"/></svg><small>1 Sunbeam</small></div><div class="slot" id="slotBurst"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,120a44,44,0,1,1,44-44A44.05,44.05,0,0,1,128,120Zm60,8a44,44,0,1,0,44,44A44.05,44.05,0,0,0,188,128ZM68,128a44,44,0,1,0,44,44A44.05,44.05,0,0,0,68,128Z" fill="#fff"/></svg><small>2 Sparks</small></div></div>
   </div>
   <div id="abilities"></div>
   <button id="sunfall" aria-label="Sunfall (V)" title="Sunfall (V): launch a solar strike"><i></i><strong>Sunfall</strong><b></b><kbd>V</kbd></button>
@@ -239,7 +239,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   <div id="killFeed"></div>
   <!-- touch -->
   <div id="joy"><i id="joyStick"></i></div>
-  <div id="touchBtns"><button id="btnDash">Dash</button><button id="btnJump">JUMP</button><button id="btnFire" aria-label="Shoot"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true" style="width:28px;height:28px"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" fill="#fff"/></svg></button><button id="btnAim">AIM</button></div>
+  <div id="touchBtns"><button id="btnDash">Dash</button><button id="btnJump">Jump</button><button id="btnFire" aria-label="Shoot"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true" style="width:28px;height:28px"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z" fill="#fff"/></svg></button><button id="btnAim">Aim</button></div>
 </div>
 
 <!-- Story: letterbox, dialogue, the choice, cards and credits -->
@@ -324,14 +324,14 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
       <div><kbd>Left click</kbd> Fire</div><div><kbd>Right click</kbd> Aim</div>
       <div><kbd>Space ×2</kbd> Double jump</div><div><kbd>E</kbd> Dash</div>
       <div><kbd>Shift</kbd> Sprint</div><div><kbd>C</kbd> Slide in a sprint</div>
-      <div><kbd>1 / 2</kbd> Switch weapon</div><div><kbd>P</kbd> Pause</div>
+      <div><kbd>1 / 2</kbd> Switch light</div><div><kbd>P</kbd> Pause</div>
       <div><kbd>J / L</kbd> Turn</div><div><kbd>R</kbd> Boost in a sun pool</div>
     </div>
     <div class="touchHelp">Move with the left stick. Drag on the right to look. Drag the fire button to aim while firing, tap a weapon to switch and tap jump again in midair.</div>
     <div id="powerGuide"></div><div id="ultimateGuide">Free creatures in midair to charge <b>Sunfall</b> (V) faster.</div></div><div>
     <p><b>Reversal</b> (G) blocks a hit. Time it just before impact to send a wave back and refill charge.</p>
     <p><b>Campaign</b> tells the story. Press T or tap the prompt to talk and to light lanterns. Light the brazier to start the next wave. Finish to unlock Endless.</p>
-    <p><b>Sun pools</b> recharge your blaster. Dash through frozen enemies to shatter them. A short swim heals, then the tide carries you back to shore.</p>
+    <p><b>Sun pools</b> recharge your lantern. Dash through frozen creatures to shatter the ice. The clouds heal you and lift your jumps, then an updraft carries you home.</p>
     <p><b>Sky Rush</b> is a time trial. Run through the hoops, ride orange launch pads and race your ghost. Each hoop resets your dash.</p></div></div>
     <button class="primary">Close</button>
   </form>
@@ -349,7 +349,7 @@ if (!/^((?!chrome|android).)*safari/i.test(navigator.userAgent)) {
   <div id="endBest"></div><div class="endActions"><button class="primary hidden" id="endless">Endless</button><button class="primary hidden" id="nextCourse">Next course</button><button class="primary" id="againBtn"><svg class="ico" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z" fill="#0b1f4b"/></svg><span>Play again</span></button></div>
   <div class="shareRow"><button class="home">Main menu</button><button class="shareBtn">Share game</button><button class="shareBtn" id="shareScore" type="button">Share score</button></div>
 </div>
-<noscript><div style="position:fixed;inset:0;background:#1b1738;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:50"><h1>Renae: Carry the Sun</h1><p>Renae carries the last piece of the sun in her blaster. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser.</p><p>This game needs JavaScript and WebGL. Enable JavaScript to play.</p></div></noscript>
+<noscript><div style="position:fixed;inset:0;background:#1b1738;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;z-index:50"><h1>Renae: Carry the Sun</h1><p>Renae carries the last piece of the sun in her lantern. Free the creatures that swallowed the light, relight the lanterns and bring the morning back. A first-person adventure that plays free in your browser.</p><p>This game needs JavaScript and WebGL. Enable JavaScript to play.</p></div></noscript>
 <div id="err"></div>
 <script>window.addEventListener('error',e=>{const d=document.getElementById('err');if(!d)return;const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 256 256');s.setAttribute('class','ico');s.setAttribute('aria-hidden','true');s.style.width='14px';s.style.height='14px';const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d','M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z');p.setAttribute('fill','#e5484d');s.append(p);const t=document.createElement('span');t.textContent=e.message||e.type;d.replaceChildren(s,t)});</script>
 <script type="module" src="src/main.js"></script>

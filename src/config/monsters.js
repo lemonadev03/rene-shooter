@@ -26,7 +26,7 @@ export const MON = [
   {
     name: "WISP",
     s: 1.0,
-    body: 0x2196f3,
+    body: 0x8f94ff,
     belly: 0xbae6fd,
     hp: 36,
     speed: 3.8,
@@ -36,7 +36,7 @@ export const MON = [
   {
     name: "GLOAM BRUTE",
     s: 1.7,
-    body: 0x0369a1,
+    body: 0x6a55e8,
     belly: 0x7dd3fc,
     hp: 175,
     speed: 2.3,
@@ -47,7 +47,7 @@ export const MON = [
   {
     name: "SPITTER",
     s: 1.15,
-    body: 0x06b6d4,
+    body: 0x3fc9bd,
     belly: 0xcffafe,
     hp: 62,
     speed: 2.8,
@@ -57,7 +57,7 @@ export const MON = [
   {
     name: "DARTER",
     s: 0.92,
-    body: 0x22d3ee,
+    body: 0xb09aff,
     belly: 0xecfeff,
     hp: 34,
     speed: 4.7,
@@ -67,7 +67,7 @@ export const MON = [
   {
     name: "SWELLER",
     s: 1.12,
-    body: 0x2563eb,
+    body: 0xff8a78,
     belly: 0x93c5fd,
     hp: 34,
     speed: 4.3,
@@ -77,7 +77,7 @@ export const MON = [
   {
     name: "SPLITTER",
     s: 1.3,
-    body: 0x7c3aed,
+    body: 0xd77be6,
     belly: 0xddd6fe,
     hp: 95,
     speed: 2.9,
@@ -88,7 +88,7 @@ export const MON = [
   {
     name: "SHELL WARDEN",
     s: 1.25,
-    body: 0x0e7490,
+    body: 0x5fa8cc,
     belly: 0xa5f3fc,
     hp: 95,
     speed: 2.1,
@@ -99,7 +99,7 @@ export const MON = [
   {
     name: "DUSK SHAMAN",
     s: 1.05,
-    body: 0x4f46e5,
+    body: 0x86e08a,
     belly: 0xe0e7ff,
     hp: 58,
     speed: 2.8,

@@ -98,11 +98,9 @@ export function initStory() {
     setBrazier(false);
     if (!telling()) return;
     phase = 1;
-    setMood(wave === FINAL_WAVE ? "boss" : "battle", 0.45 + wave * 0.1);
     call(WAVE_BEATS.start[wave]);
   };
   waveHooks.clear = (wave) => {
-    setMood("explore", 0.4);
     call(WAVE_BEATS.clear[wave]);
   };
   $("story").addEventListener("click", press);
@@ -271,16 +269,9 @@ export function openArena() {
   openPlaces(campaign ? state.arena : -1);
   light = 0;
   if (campaign) updateLight(true);
-  else {
-    setDaybreak(1, true);
-    setMood(state.game === "rush" ? "explore" : "battle", 0.6);
-  }
+  else setDaybreak(1, true);
   setCurtain(0);
 }
-export function restHere() {
-  setMood("explore", 0.35);
-}
-
 /** Queue a radio beat, once per run. */
 function call(id) {
   if (!id || heard.has(id)) return;
@@ -357,7 +348,6 @@ function updatePhase() {
   const boss = enemies.find((e) => e.boss && !e.dead);
   if (!boss || boss.phaseIndex <= phase) return;
   phase = boss.phaseIndex;
-  setMood("boss", 0.6 + phase * 0.12);
   call(PHASE_BEATS[phase]);
 }
 

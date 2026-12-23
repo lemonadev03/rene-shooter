@@ -125,7 +125,7 @@ export const BEATS = {
     lines: [
       ["basti", "My lamp just got brighter. I didn't touch it."],
       ["ember", "I did. Hello, Basti."],
-      ["basti", "Renae, your gun is talking to me."],
+      ["basti", "Renae, your lantern is talking to me."],
     ],
   },
   wave4: {

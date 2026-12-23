@@ -95,8 +95,8 @@ export function nightMaterial(dissolve = { value: 0 }, sheer = false) {
 vFlow=transformed;vWater=aWater;vKind=aWater.z;
 int kind=int(aWater.z+.5);
 const vec3 palette[9]=vec3[9](
-  vec3(.2,.56,1.),vec3(.2,.33,1.),vec3(.1,.95,.86),vec3(.32,.78,1.),
-  vec3(1.,.3,.26),vec3(.72,.3,1.),vec3(.3,.86,.78),vec3(.42,1.,.42),vec3(.5,.52,1.)
+  vec3(.36,.4,1.),vec3(.3,.22,1.),vec3(.08,.78,.72),vec3(.6,.46,1.),
+  vec3(1.,.3,.26),vec3(.86,.28,.92),vec3(.22,.6,.82),vec3(.42,1.,.42),vec3(.5,.52,1.)
 );
 // Where the swallowed light rests, and how wide it glows.
 const vec4 hearts[9]=vec4[9](
@@ -207,7 +207,7 @@ inner+=vec3(1.,.56,.17)*(core*2.5+halo*.3)*beat*(vKind>7.5?.18+.4*uSoft:1.);
 inner*=.35+.65*facing;
 // A lit rim keeps each shape readable against the dark and against the sun.
 float line2=pow(edge,vKind>7.5?3.4:2.4);
-inner+=vTint*line2*(.85+.75*night)+vTint*foam*(.05+.09*night);
+inner+=vTint*line2*(.85+.45*night)+vTint*foam*(.04+.05*night);
 inner=mix(inner,vec3(1.5,.62,.15),burn*.85)+vec3(1.,.5,.2)*uDissolve*.14;
 totalEmissiveRadiance+=inner;
 `,
@@ -233,7 +233,7 @@ gl_FragColor.rgb=min(gl_FragColor.rgb,vec3(64.));
 `,
       );
   };
-  material.customProgramCacheKey = () => "night-body-1";
+  material.customProgramCacheKey = () => "night-body-2";
   return material;
 }
 /** How far the Hush has let go of its sorrow, 0 to 1. Set by undertow.js. */

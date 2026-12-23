@@ -122,7 +122,6 @@ import {
   interact,
   openArena,
   resetStory,
-  restHere,
   updateStory,
 } from "./story/story.js";
 import {
@@ -388,7 +387,6 @@ function beginArena(wave) {
   else if (state.game === "campaign" && wave === FINAL_WAVE) {
     state.wave = wave - 1;
     startRest();
-    restHere();
   } else spawnWave(wave);
   openArena();
   updateRadar();
@@ -492,10 +490,6 @@ await Promise.all([
   document.fonts.load('500 16px "Barlow"'),
   document.fonts.load('600 16px "Barlow"'),
   document.fonts.load('700 16px "Barlow"'),
-  document.fonts.load('600 15px "Barlow Condensed"'),
-  document.fonts.load('700 15px "Barlow Condensed"'),
-  document.fonts.load('800 40px "Barlow Condensed"'),
-  document.fonts.load('italic 800 72px "Barlow Condensed"'),
 ]);
 showTitle();
 drawTitle(1);

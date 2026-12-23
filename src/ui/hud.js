@@ -44,7 +44,7 @@ function setWeapon(w) {
   document
     .querySelectorAll(".slot")
     .forEach((el, i) => el.classList.toggle("on", i === w - 1));
-  $("ammo").textContent = w === 1 ? "HEAT RAY" : "SPONGE";
+  $("ammo").textContent = w === 1 ? "Sunbeam" : "Sparks";
   beep(w === 1 ? 500 : 350, 0.08, "square", 0.05);
 }
 // share (Web Share API with clipboard fallback)

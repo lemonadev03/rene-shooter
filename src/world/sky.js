@@ -103,12 +103,13 @@ void main(){
     float freed=smoothstep(.04,.34,uDay);
     crown*=mix(1.,smoothstep(-.2,1.1,dot(q,-normalize(away+vec2(1.e-4)))),freed);
     float night=1.-.88*smoothstep(.15,.9,uDay);
+    vec3 open=col;
     vec3 behind=col+uGlow*crown*night*1.25;
     col=mix(col,behind,step(.98,r));
     vec3 face=uGlow*4.2+vec3(2.6)*uDay;
     face*=.86+.14*sqrt(max(0.,1.-r*r));
     // The bite in a half-freed sun shows the sky behind it.
-    vec3 hollow=mix(uZenith*.35+uGlow*.012,behind,freed);
+    vec3 hollow=mix(uZenith*.35+uGlow*.012,open,smoothstep(.24,.56,uDay));
     col=mix(col,mix(face,max(hollow,vec3(0.)),shade),disc);
   }
   // Break up banding in the darkest gradients.
