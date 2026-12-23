@@ -29,6 +29,7 @@ import {
   ac,
   initAudio,
   setHeatRayLoop,
+  setMood,
   updateAudio,
   playCue,
 } from "./core/audio.js";
@@ -43,7 +44,7 @@ import {
   tryDash,
   resetController,
 } from "./player/controller.js";
-import { updateCamera, updateTitleCamera, aimAt } from "./player/fpcamera.js";
+import { updateCamera, updateShoreCamera, aimAt } from "./player/fpcamera.js";
 import { vmScene, vmCamera, updateViewmodel } from "./weapons/viewmodel.js";
 import {
   shoot,
@@ -64,6 +65,8 @@ import {
   killAll,
   pauseWaveTimers,
   resumeWaveTimers,
+  startRest,
+  rest,
 } from "./enemies/waves.js";
 import { initParticles, updateParts, resetParts } from "./vfx/particles.js";
 import { initBeam, updateBeam } from "./vfx/beam.js";
@@ -80,11 +83,12 @@ import {
   initWeaponSlots,
   hideBanner,
 } from "./ui/hud.js";
-import { ARENAS, waveArena, FINAL_WAVE } from "./config/waves.js";
+import { WAVE_ARENA, waveArena, FINAL_WAVE } from "./config/waves.js";
 import {
   initCampaign,
   showLoadout,
   showUpgrades,
+  missingUpgrade,
   updateRecord,
 } from "./ui/campaign.js";
 import { initPowers, resetPowers, updatePowers } from "./player/powers.js";
@@ -110,6 +114,28 @@ import {
 } from "./vfx/screen.js";
 import { updateRadar } from "./ui/radar.js";
 import { stageWarmup, warmDom } from "./warmup.js";
+import {
+  arrive,
+  finale,
+  holding,
+  initStory,
+  interact,
+  openArena,
+  resetStory,
+  restHere,
+  updateStory,
+} from "./story/story.js";
+import {
+  chosenChapter,
+  initTitle,
+  leaveTitle,
+  refreshTitle,
+  showTitle,
+  titleStep,
+} from "./story/title.js";
+import { checkpointFor, progress, reachChapter } from "./story/progress.js";
+import { closeStoryScreen } from "./story/dialogue.js";
+import { CHAPTERS } from "./story/script.js";
 import {
   MAX_HP,
   MAX_CHARGE,
@@ -143,20 +169,35 @@ function renderEndStats() {
   $("stKills").textContent = state.kills;
 }
 
+const inStory = () => state.game === "campaign" && state.wave <= FINAL_WAVE;
+
 function gameOver(won) {
+  // Freeing the Hush ends the fighting. The story ends the campaign.
+  if (won && inStory()) {
+    clearArena();
+    finale(() => endRun(true));
+    return;
+  }
+  endRun(won);
+}
+function endRun(won) {
+  const story = inStory();
   state.mode = "end";
   resetPowers();
-  playCue(won ? "win" : "loss");
-  if (won) screenFX("win");
+  if (!won || !story) playCue(won ? "win" : "loss");
+  if (won && !story) screenFX("win");
+  if (!won) setMood("title", 0.3);
   setHeatRayLoop(false);
   resetWaves();
   resetInput();
   document.exitPointerLock?.();
   $("endless").classList.toggle("hidden", !won);
-  $("endTitle").textContent = won ? "BEACH SAVED" : "NOT YET";
+  $("endTitle").textContent = won ? "The sun is up" : "Not yet";
   $("endSub").textContent = won
-    ? "Keep your upgrades and score in Endless."
-    : "The light is still yours. Go again.";
+    ? "Endless is open. Your upgrades and score come with you."
+    : "The light is still yours.";
+  $("againBtn").lastElementChild.textContent =
+    !won && story ? "Try again" : "Play again";
   renderEndStats();
   showResult(won);
   finishTrophies(won);
@@ -164,12 +205,16 @@ function gameOver(won) {
   resetBonuses();
   resetSunfall();
   clearArcade();
+  if (!holding()) resetStory();
+  closeStoryScreen();
   $("end").classList.remove("hidden");
   $("hud").classList.add("hidden");
 }
 
+let pausedFrom = "play";
 function pause() {
-  if (state.mode !== "play") return;
+  if (state.mode !== "play" && state.mode !== "scene") return;
+  pausedFrom = state.mode;
   state.mode = "pause";
   updateAudio(0);
   pauseWaveTimers();
@@ -182,10 +227,11 @@ function pause() {
 }
 function resume() {
   if (state.mode !== "pause") return;
-  state.mode = "play";
+  state.mode = pausedFrom;
   resetInput();
   resumeWaveTimers();
   $("pause").classList.add("hidden");
+  if (pausedFrom === "scene") return;
   $("hud").classList.remove("hidden");
   requestPointerLock();
 }
@@ -214,44 +260,89 @@ function clearArena(newRun = false) {
 
 function home() {
   clearArena();
+  resetStory(true);
   state.mode = "title";
   updateAudio(0);
-  $("pause").classList.add("hidden");
-  $("end").classList.add("hidden");
+  for (const id of ["pause", "end", "upgrade"]) $(id).classList.add("hidden");
   $("title").classList.remove("hidden");
+  showTitle();
 }
 function travel(wave) {
   clearArena();
+  resetStory();
   state.arena = waveArena(wave);
   setArena(state.arena);
   if (wave > FINAL_WAVE) {
     enterArena(wave);
     return;
   }
+  chooseUpgrade(state.arena - 1, () => enterArena(wave));
+}
+function chooseUpgrade(row, done) {
   state.mode = "upgrade";
   document.exitPointerLock?.();
-  $("hud").classList.add("hidden");
+  for (const id of ["hud", "title", "end"]) $(id).classList.add("hidden");
   playCue("upgrade");
-  showUpgrades(() => enterArena(wave));
+  showUpgrades(row, done);
 }
-function startGame() {
-  clearArena(true);
+/** First wave of a chapter. The atoll opens on the calm before its only wave. */
+const firstWave = (chapter) => WAVE_ARENA.indexOf(chapter);
+
+/**
+ * Start a run. A campaign can start at any chapter reached, with the score and
+ * upgrades it was first reached with.
+ */
+function startRun(chapter = 0, newRun = true) {
+  const campaign = state.game === "campaign";
+  leaveTitle();
+  clearArena(newRun);
+  resetStory(newRun);
+  const saved = checkpointFor(campaign ? chapter : 0);
   Object.assign(state, {
-    arena: selectedArena(),
+    arena: campaign ? chapter : selectedArena(),
     runTime: 0,
     peak: 0,
     aerial: 0,
     sun: state.game === "duel" ? SUN_CAP : SUN_START,
-    score: 0,
-    kills: 0,
-    perks: {},
+    score: saved.score,
+    kills: saved.kills,
+    perks: saved.perks,
     weapon: START_WEAPON,
   });
   $("pause").classList.add("hidden");
   setArena(state.arena);
-  enterArena(state.game === "duel" ? FINAL_WAVE : 1);
+  if (campaign) equip(chapter);
+  else enterArena(state.game === "duel" ? FINAL_WAVE : 1);
+}
+/** A chapter opened out of order asks for the upgrades it skipped. */
+function equip(chapter) {
+  const row = missingUpgrade(chapter);
+  if (row < 0) enterArena(firstWave(chapter));
+  else chooseUpgrade(row, () => equip(chapter));
+}
+const startGame = () => startRun(chosenChapter());
+/** Restart the chapter in the story, or the whole run anywhere else. */
+function retry() {
+  if (inStory()) startRun(state.arena, false);
+  else startRun();
+}
+/** Give the view back after a conversation. */
+function resumePlay() {
+  state.mode = "play";
+  resetInput();
+  updateCamera(0);
+  $("hud").classList.remove("hidden");
+  requestPointerLock();
 }
 function enterArena(wave) {
+  if (state.game === "campaign" && wave <= FINAL_WAVE) {
+    state.wave = wave;
+    if (wave === firstWave(state.arena)) reachChapter(state.arena, state);
+    if (arrive(state.arena, () => beginArena(wave))) return;
+  }
+  beginArena(wave);
+}
+function beginArena(wave) {
   resetInput();
   Object.assign(state, {
     mode: "play",
@@ -284,7 +375,7 @@ function enterArena(wave) {
   updateCamera(0);
   updateViewmodel(1);
   setWeapon(state.weapon);
-  $("location").textContent = ARENAS[state.arena];
+  $("location").textContent = CHAPTERS[state.arena].title;
   $("upgrade").classList.add("hidden");
   $("title").classList.add("hidden");
   $("end").classList.add("hidden");
@@ -294,7 +385,12 @@ function enterArena(wave) {
   resetSunfall();
   startArcade();
   if (state.game === "rush") state.wave = 0;
-  else spawnWave(wave);
+  else if (state.game === "campaign" && wave === FINAL_WAVE) {
+    state.wave = wave - 1;
+    startRest();
+    restHere();
+  } else spawnWave(wave);
+  openArena();
   updateRadar();
   updateAbilities(0, true);
   updateHud(frame, PU_TYPES, true);
@@ -318,6 +414,8 @@ initMonsterLights();
 initImpacts();
 initFreed();
 initHitmarker();
+initStory();
+initTitle();
 lifecycle.gameOver = gameOver;
 initInput({
   tryJump,
@@ -328,18 +426,24 @@ initInput({
     playCue("dash");
   },
   setWeapon,
+  interact: () => interact(resumePlay),
 });
-initCampaign({ pause, resume, home });
+$("interact").addEventListener("click", () => interact(resumePlay));
+initCampaign({ pause, resume, home, onSelect: refreshTitle });
 initShares();
 initWeaponSlots(setWeapon);
 $("playBtn").addEventListener("click", startGame);
 $("endless").addEventListener("click", () => travel(FINAL_WAVE + 1));
-$("retry").onclick = startGame;
+$("retry").onclick = retry;
 $("nextCourse").onclick = () => {
   selectCourse(1);
   startGame();
 };
-$("againBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", () =>
+  state.game === "campaign" && $("endless").classList.contains("hidden")
+    ? retry()
+    : startRun(),
+);
 // The frame loop stops while the tab is hidden, so wave timers stop with it.
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
@@ -366,6 +470,8 @@ window.__game = {
   killAll,
   rush,
   aimAt,
+  progress,
+  rest,
 };
 // Retain the existing harness's renderer lookup alongside the complete debug API.
 window.__game.viewmodel = vmScene.userData.viewmodel;
@@ -373,15 +479,16 @@ window.__renderer = renderer;
 
 finishAssetRegistration();
 await Promise.all([skyReady, assetsReady]);
-updateTitleCamera(0);
 updateViewmodel(0);
 initAudio();
+camera.position.set(0, 3.8, 0);
 await initializeRendering({ stage: stageWarmup });
 loadingStage(97);
 await warmDom();
 // Play stays disabled until the HUD/title faces are in, so text never
 // reflows from the fallback font mid-load.
 await Promise.all([
+  document.fonts.load('400 40px "Marcellus"'),
   document.fonts.load('500 16px "Barlow"'),
   document.fonts.load('600 16px "Barlow"'),
   document.fonts.load('700 16px "Barlow"'),
@@ -390,27 +497,46 @@ await Promise.all([
   document.fonts.load('800 40px "Barlow Condensed"'),
   document.fonts.load('italic 800 72px "Barlow Condensed"'),
 ]);
+showTitle();
+drawTitle(1);
+$("title").classList.add("live");
 loadingStage(100);
 markRenderingReady();
 
 let frame = 0;
 let previousTime = performance.now();
+function updateWorld(dt) {
+  state.time += dt;
+  const t = state.time;
+  updateOcean(t);
+  updateBeach(dt, t);
+  updateDaybreak(dt);
+  updateSky(dt);
+  updatePoolsAndBeacons(dt, t);
+}
+/** The live picture behind the menu, at its own low frame rate. */
+function drawTitle(dt) {
+  updateAudio(dt);
+  const step = titleStep(dt);
+  if (!step) return;
+  updateWorld(step);
+  updateStory(step);
+  updateMonsterLights();
+  renderFrame(step);
+}
 function animate(now) {
   requestAnimationFrame(animate);
   try {
     const dt = Math.min((now - previousTime) / 1000, 0.05);
     previousTime = now;
-    // The full-screen illustration covers the canvas. Keep the GPU idle
-    // until play, and preserve the exact paused frame behind the menu.
-    if (state.mode === "title" || state.mode === "pause" || document.hidden)
+    // Preserve the exact paused frame behind the menu.
+    if (state.mode === "pause" || document.hidden) return;
+    if (state.mode === "title") {
+      drawTitle(dt);
       return;
-    state.time += dt;
+    }
+    updateWorld(dt);
     const t = state.time;
-    updateOcean(t);
-    updateBeach(dt, t);
-    updateDaybreak(dt);
-    updateSky(dt);
-    updatePoolsAndBeacons(dt, t);
     updateParts(dt);
     updateBeam(dt);
     updateImpacts(dt);
@@ -419,7 +545,8 @@ function animate(now) {
     updateAudio(dt);
     updateScreenFX(dt);
     if (state.mode !== "play") {
-      updateTitleCamera(t);
+      if (state.mode !== "scene" && !holding()) updateShoreCamera(t);
+      updateStory(dt);
       updateMonsterLights();
       renderFrame(dt);
       return;
@@ -432,6 +559,7 @@ function animate(now) {
     if (racing) {
       const done = stepRace(dt);
       updateCamera(dt, sprint);
+      updateStory(dt);
       if (done) gameOver(true);
       else {
         drawRace();
@@ -457,6 +585,7 @@ function animate(now) {
     if (state.stasis <= 0) updateMonsters(dt, t, fireWaterJet);
     updateFlank();
     updateWaves(dt, gameOver, travel);
+    updateStory(dt);
     if (state.comboT > 0) {
       state.comboT -= dt;
       if (state.comboT <= 0) state.combo = 0;

@@ -5,7 +5,7 @@ import { playCue } from "../core/audio.js";
 import { screenFX } from "../vfx/screen.js";
 import { courses, RUSH_HEIGHT } from "../config/skyRush.js";
 import { formatTime, medal } from "../config/arcade.js";
-import { ARENAS } from "../config/waves.js";
+import { CHAPTERS } from "../story/script.js";
 import { rush, startRush, stopRush, updateRush } from "../world/skyRush.js";
 import {
   initGhost,
@@ -78,7 +78,7 @@ export function refreshSelection() {
       ? "Best " + formatTime(record.time)
       : racing
         ? "Gold " + formatTime(courses[course].gold)
-        : "The Undertow";
+        : "The Hush";
   }
 }
 export function initArcade(refresh) {
@@ -118,7 +118,7 @@ export function startArcade() {
   $("location").textContent = courses[course].name;
   $("racePrompt").textContent = coarse.matches
     ? "Push the stick to start"
-    : "Move to start · Shift to sprint";
+    : "Move to start. Hold Shift to sprint.";
   $("pace").textContent = "Gold " + formatTime(courses[course].gold);
   $("raceProgress").firstElementChild.style.transform = "scaleX(0)";
   $("raceTime").textContent = formatTime(0);
@@ -241,9 +241,11 @@ export function showResult(won) {
     !duel && state.peak
       ? "Best combo ×" +
         state.peak +
-        "   /   " +
+        ", " +
         state.aerial +
-        (state.aerial === 1 ? " aerial kill" : " aerial kills")
+        (state.aerial === 1
+          ? " creature freed in midair"
+          : " creatures freed in midair")
       : "";
   if (!timed) return;
   const time = racing ? rush.elapsed : state.runTime;
@@ -265,23 +267,20 @@ export function showResult(won) {
   }
   if (racing) {
     $("endTitle").textContent = medal(time, courses[course]);
-    $("endSub").textContent = courses[course].name + " / " + ARENAS[course];
+    $("endSub").textContent =
+      courses[course].name + ", " + CHAPTERS[course].title;
     $("runStats").textContent =
       "Gold " +
       formatTime(courses[course].gold) +
-      "   /   Silver " +
+      ", silver " +
       formatTime(courses[course].silver);
   } else if (won) {
-    $("endTitle").textContent = "Undertow defeated";
+    $("endTitle").textContent = "The Hush let go";
     $("endSub").textContent = state.difficulty.name + " duel";
   }
   const record = getRecord();
   $("endBest").textContent =
     formatTime(time) +
-    (pb
-      ? "   /   New best"
-      : record
-        ? "   /   Best " + formatTime(record.time)
-        : "");
+    (pb ? ", a new best" : record ? ", best " + formatTime(record.time) : "");
   refreshSelection();
 }

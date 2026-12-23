@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { startServer } from "./serve.mjs";
+import { lightBrazier, seeEnding, skipScene } from "./story.mjs";
+import { BEATS, CHAPTERS, LANTERNS, TALKS } from "../src/story/script.js";
 import {
   HEAT_RAY_COOLDOWN,
   HEAT_RAY_COOLDOWN_RAPID,
@@ -200,8 +202,13 @@ const waitGameTime = async (page, seconds, timeout = 60000) => {
 const releasePointerLock = (page) =>
   page.evaluate(() => document.exitPointerLock?.());
 
+// Campaign chapters open on a scene, which this skips.
 const startRun = async (page, button) => {
   await page.locator(button).click({ timeout: 30000 });
+  await page.waitForFunction(() =>
+    ["play", "scene"].includes(window.__game.state.mode),
+  );
+  await skipScene(page);
   await page.waitForFunction(() => window.__game.state.mode === "play");
   await releasePointerLock(page);
 };
@@ -626,7 +633,7 @@ const desktopEffectsCreaturesSlam = (browser) =>
         assert.ok(saved.includes("perfect"), "perfect guard trophy missing");
         assert.ok(saved.includes("combo"), "five-hit combo trophy missing");
         assert.equal(new Set(saved).size, saved.length);
-        assert.equal(await page.locator("#collection li").count(), 12);
+        assert.equal(await page.locator("#collection li").count(), 13);
         assert.equal(
           await page.locator("#collection .earned").count(),
           saved.length,
@@ -950,6 +957,7 @@ const desktopRestarts = (browser) =>
           kit.waves.spawnWave(1);
           window.__game.killAll();
         });
+        await lightBrazier(page);
         await page.waitForFunction(() => window.__game.state.wave === 2, null, {
           timeout: 30000,
         });
@@ -1052,6 +1060,7 @@ const desktopRestarts = (browser) =>
             core.waveState.clearT = 1.61;
           }, wave);
         await finishWave(2);
+        await lightBrazier(page);
         await startRun(page, "[data-perk=spring]");
         assert.deepEqual(
           await page.evaluate(() => {
@@ -1061,7 +1070,9 @@ const desktopRestarts = (browser) =>
           [3, 1, true, [0, 0, 0]],
         );
         await finishWave(4);
+        await lightBrazier(page);
         await startRun(page, "[data-perk=flare]");
+        await lightBrazier(page);
         await page.waitForFunction(() =>
           window.__game.enemies.some((e) => e.boss),
         );
@@ -1078,6 +1089,7 @@ const desktopRestarts = (browser) =>
           );
         }
         await finishWave(5);
+        await seeEnding(page, "share");
         await startRun(page, "#endless");
         const snapshot = () =>
           page.evaluate(() => {
@@ -1136,7 +1148,7 @@ const desktopRestarts = (browser) =>
           cross();
         });
         await page.waitForSelector("#nextCourse:visible");
-        assert.match(await page.locator("#endBest").textContent(), /New best/);
+        assert.match(await page.locator("#endBest").textContent(), /new best/i);
         const record = await page.evaluate(() => {
           const key = Object.keys(localStorage).find((k) =>
             k.startsWith("rene.rush."),
@@ -1189,7 +1201,7 @@ const desktopRestarts = (browser) =>
         assert.deepEqual(damage, [1, 330, 0, 2]);
         await page.waitForSelector("#end:visible");
         assert.equal(await page.locator("#endless").isVisible(), false);
-        assert.match(await page.locator("#endBest").textContent(), /New best/);
+        assert.match(await page.locator("#endBest").textContent(), /new best/i);
         await returnHome();
         await page.locator("[data-mode=campaign]").click();
         await startRun(page, "#playBtn");
@@ -1364,6 +1376,407 @@ const desktopAudio = async (browser) => {
   );
 };
 
+/* The story */
+
+const plateReady = (page) =>
+  page.waitForFunction(
+    () => document.getElementById("plate").classList.contains("ready"),
+    null,
+    { timeout: 60000 },
+  );
+/** Finish the line that is typing, and return who said what. */
+const readLine = async (page, act) => {
+  const said = page.locator("#plate:not(.ready):visible");
+  await said.waitFor({ timeout: 60000 }).catch(() => {});
+  if (await said.count()) await act();
+  await plateReady(page);
+  return page.locator("#line").textContent();
+};
+const sceneScreens = (page) =>
+  page.evaluate(() =>
+    ["story", "plate", "choice", "card", "closing", "credits"].filter(
+      (id) => !document.getElementById(id).classList.contains("hidden"),
+    ),
+  );
+const fighting = (page) =>
+  page.evaluate(() => {
+    const { enemies, waveState } = window.__e2e.core;
+    return enemies.length + waveState.pending;
+  });
+/** Stand next to a lantern of the current arena and wait for its prompt. */
+const visitLantern = async (page, index) => {
+  await page.evaluate(async (index) => {
+    const load = async (path) => import(new URL(path, location.href).href);
+    const [{ PLACES }, { groundAt }] = await Promise.all([
+      load("src/story/config.js"),
+      load("src/story/stage.js"),
+    ]);
+    const { state, player } = window.__game;
+    const [x, z] = PLACES[state.arena].lanterns[index];
+    player.pos.set(x - 0.8, groundAt(x, z), z);
+    player.vel.set(0, 0, 0);
+  }, index);
+  await page.locator("#interact:visible").waitFor({ timeout: 10000 });
+};
+/** Free the Hush: a clear of the last wave, from wherever the run is. */
+const finishCampaign = (page) =>
+  page.evaluate(() => {
+    const { core, fixture } = window.__e2e;
+    fixture();
+    core.state.wave = 5;
+    core.waveState.pending = 0;
+    core.waveState.clearT = 1.61;
+  });
+const goHome = async (page) => {
+  if (
+    ["play", "scene"].includes(
+      await page.evaluate(() => window.__game.state.mode),
+    )
+  )
+    await page.keyboard.press("p");
+  await page.locator(".home:visible").click();
+};
+const reload = async (page, hasTouch) => {
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await bootPage(page, hasTouch);
+};
+
+const storyGroup = (browser) =>
+  withDesktopPage(browser, async (page) => {
+    const group = "story";
+    await runCase(
+      group,
+      "the prologue plays every line and wave 1 waits for it",
+      async () => {
+        await page.locator("#playBtn").click();
+        await page.waitForFunction(() => window.__game.state.mode === "scene");
+        const heard = [];
+        for (let i = 0; i < BEATS.prologue.lines.length; i++) {
+          heard.push(await readLine(page, () => page.keyboard.press("Space")));
+          assert.equal(await fighting(page), 0, `enemies during line ${i}`);
+          await page.keyboard.press(i % 2 ? "Enter" : "Space");
+          await page
+            .waitForFunction(
+              (line) => document.getElementById("line").textContent !== line,
+              heard[i],
+              { timeout: i === BEATS.prologue.lines.length - 1 ? 1 : 10000 },
+            )
+            .catch((error) => {
+              if (i < BEATS.prologue.lines.length - 1) throw error;
+            });
+        }
+        assert.deepEqual(
+          heard,
+          BEATS.prologue.lines.map(([, line]) => line),
+        );
+        await page.locator("#card:visible").waitFor();
+        assert.equal(
+          await page.locator("#cardTitle").textContent(),
+          CHAPTERS[0].title,
+        );
+        assert.equal(await fighting(page), 0, "enemies during the card");
+        await page.waitForFunction(() => window.__game.state.mode === "play");
+        await page.waitForFunction(() => window.__game.enemies.length > 0);
+        assert.deepEqual(await sceneScreens(page), []);
+        assert.equal(await page.evaluate(() => window.__game.player.jumps), 0);
+        return `${heard.length} lines`;
+      },
+    );
+    await runCase(
+      group,
+      "Skip ends the prologue and a restart mid-scene leaves nothing stuck",
+      async () => {
+        await goHome(page);
+        assert.deepEqual(await sceneScreens(page), []);
+        await page.locator("#playBtn").click();
+        await readLine(page, () => page.keyboard.press("Space"));
+        await page.keyboard.press("Space");
+        await readLine(page, () => page.mouse.click(500, 300));
+        // A paused scene holds its line.
+        await page.keyboard.press("p");
+        const held = await page.locator("#line").textContent();
+        assert.equal(held, BEATS.prologue.lines[1][1]);
+        await page.waitForTimeout(400);
+        assert.equal(await page.locator("#line").textContent(), held);
+        // Restart plays the scene again from its first line.
+        await page.locator("#retry").click();
+        await page.waitForFunction(() => window.__game.state.mode === "scene");
+        assert.equal(
+          await readLine(page, () => page.keyboard.press("Space")),
+          BEATS.prologue.lines[0][1],
+        );
+        // Quit mid-scene, then start over and skip.
+        await goHome(page);
+        assert.deepEqual(await sceneScreens(page), []);
+        assert.equal(await page.locator("#title").isVisible(), true);
+        await page.locator("#playBtn").click();
+        await page.locator("#skip:visible").click();
+        await page.waitForFunction(
+          () => window.__game.state.mode === "play",
+          null,
+          { timeout: 20000 },
+        );
+        assert.deepEqual(await sceneScreens(page), []);
+        assert.equal(await page.locator("#hud").isVisible(), true);
+        const { fov, wave } = await page.evaluate(() => ({
+          fov: window.__game.camera.fov,
+          wave: window.__game.state.wave,
+        }));
+        assert.equal(wave, 1);
+        await waitGameTime(page, 0.5);
+        const settled = await page.evaluate(() => window.__game.camera.fov);
+        assert.ok(Math.abs(settled - fov) < 3, `the view jumped to ${settled}`);
+      },
+    );
+    await runCase(
+      group,
+      "the next wave waits for the brazier, or for the calm to run out",
+      async () => {
+        const clearWave = (wave) =>
+          page.evaluate((wave) => {
+            const { core, fixture } = window.__e2e;
+            fixture();
+            core.state.wave = wave;
+            core.waveState.pending = 0;
+            core.waveState.clearT = 1.61;
+          }, wave);
+        await clearWave(1);
+        await page.waitForFunction(() => window.__game.rest.left > 0);
+        await waitGameTime(page, 3);
+        assert.equal(await fighting(page), 0);
+        assert.equal(await page.evaluate(() => window.__game.state.wave), 1);
+        // Sinag has time to talk, and the calm holds while she does.
+        await page.evaluate(() => {
+          window.__game.player.pos.set(7.4, 0, -0.9);
+        });
+        await page.locator("#interact:visible").click();
+        const left = await page.evaluate(() => window.__game.rest.left);
+        const talk = TALKS[0].talks[0];
+        assert.equal(
+          await readLine(page, () => page.keyboard.press("t")),
+          talk[0][1],
+        );
+        await page.locator("#skip").click();
+        await page.waitForFunction(() => window.__game.state.mode === "play");
+        const after = await page.evaluate(() => window.__game.rest.left);
+        assert.ok(left - after < 0.5, `talking cost ${left - after} s`);
+        await lightBrazier(page);
+        await page.waitForFunction(() => window.__game.state.wave === 2);
+        // Nobody lights this one.
+        await clearWave(1);
+        await page.waitForFunction(() => window.__game.rest.left > 0);
+        await page.evaluate(() => (window.__game.rest.left = 0.4));
+        await page.waitForFunction(() => window.__game.state.wave === 2);
+      },
+    );
+    await runCase(
+      group,
+      "a lantern tells its story, refills charge and stays lit after a reload",
+      async () => {
+        await page.evaluate(() => {
+          window.__e2e.fixture();
+          window.__game.state.water = 5;
+        });
+        await visitLantern(page, 0);
+        assert.match(
+          await page.locator("#interact").textContent(),
+          /Light the lantern/,
+        );
+        await page.keyboard.press("t");
+        await page.locator("#lantern:visible").waitFor();
+        const told = await page.evaluate(() => [
+          document.getElementById("lanternLine").textContent,
+          window.__game.state.water,
+        ]);
+        assert.deepEqual(told, [LANTERNS[0][0], 100]);
+        await reload(page, false);
+        assert.deepEqual(
+          await page.evaluate(() => window.__game.progress.lanterns),
+          [true, ...Array(8).fill(false)],
+        );
+        await startRun(page, "#playBtn");
+        await visitLantern(page, 0);
+        assert.match(
+          await page.locator("#interact").textContent(),
+          /Read the lantern/,
+        );
+        // The ninth lantern earns the trophy.
+        await page.evaluate(() => {
+          window.__e2e.fixture();
+          window.__game.progress.lanterns.fill(true, 0, 8);
+          window.__game.progress.lanterns[1] = true;
+          window.__game.progress.lanterns[8] = true;
+          window.__game.progress.lanterns[2] = false;
+        });
+        await visitLantern(page, 2);
+        await page.keyboard.press("t");
+        await page.waitForFunction(() =>
+          JSON.parse(localStorage.getItem("rene.trophies") || "[]").includes(
+            "lanterns",
+          ),
+        );
+      },
+    );
+    await runCase(
+      group,
+      "both endings play from the choice, and the choice is kept",
+      async () => {
+        const kept = () =>
+          page.evaluate(() => JSON.parse(localStorage.getItem("rene.story")));
+        const endings = {};
+        for (const pick of ["share", "release"]) {
+          if (pick === "release") await startRun(page, "#againBtn");
+          await finishCampaign(page);
+          await page.waitForFunction(
+            () => window.__game.state.mode === "scene",
+          );
+          await page.locator("#skip:visible").click();
+          await page.locator("#choice:visible").waitFor();
+          // Skip never makes the choice.
+          assert.equal(await page.locator("#skip").isVisible(), false);
+          if (pick === "share") await page.keyboard.press("Enter");
+          else {
+            await page.keyboard.press("ArrowRight");
+            await page.keyboard.press("Enter");
+          }
+          endings[pick] = await readLine(page, () =>
+            page.keyboard.press("Space"),
+          );
+          assert.equal((await kept()).ending, pick);
+          await page.locator("#skip").click();
+          await page.waitForFunction(
+            (line) => document.getElementById("line").textContent === line,
+            BEATS.epilogue.lines[0][1],
+            { timeout: 20000 },
+          );
+          await page.locator("#skip").click();
+          await page.locator("#closing:visible").waitFor();
+          await page.keyboard.press("Space");
+          await page.locator("#credits:visible").waitFor();
+          assert.match(
+            await page.locator("#credits").textContent(),
+            /This story is fiction/,
+          );
+          await page.locator("#skip").click();
+          await page.locator("#end:visible").waitFor();
+          assert.equal(await page.locator("#endless").isVisible(), true);
+          assert.deepEqual(await sceneScreens(page), []);
+        }
+        assert.deepEqual(endings, {
+          share: BEATS.share.lines[0][1],
+          release: BEATS.release.lines[0][1],
+        });
+        assert.equal((await kept()).finished, true);
+      },
+    );
+    await runCase(
+      group,
+      "Boss duel and Sky Rush start with no story",
+      async () => {
+        await goHome(page);
+        for (const mode of ["duel", "rush"]) {
+          await page.locator(`[data-mode=${mode}]`).click();
+          assert.equal(await page.locator("#chapters").isVisible(), false);
+          const seen = page.evaluate(async () => {
+            const modes = new Set();
+            const { state } = window.__game;
+            for (let i = 0; i < 90; i++) {
+              await new Promise(requestAnimationFrame);
+              modes.add(state.mode);
+            }
+            return [...modes].filter((mode) => mode !== "title");
+          });
+          await page.locator("#playBtn").click();
+          assert.deepEqual(await seen, ["play"]);
+          await releasePointerLock(page);
+          assert.deepEqual(await sceneScreens(page), []);
+          for (const id of ["#radio", "#interact", "#beacon"])
+            assert.equal(await page.locator(id).isVisible(), false, id);
+          await goHome(page);
+        }
+        await page.locator("[data-mode=campaign]").click();
+      },
+    );
+    await runCase(
+      group,
+      "Continue opens the last chapter reached with its upgrade",
+      async () => {
+        await page.evaluate(() =>
+          localStorage.setItem(
+            "rene.story",
+            JSON.stringify({
+              started: true,
+              chapter: 1,
+              reached: 1,
+              checkpoints: [null, { perks: { spring: true }, score: 900 }],
+            }),
+          ),
+        );
+        await reload(page, false);
+        assert.match(await page.locator("#playBtn").textContent(), /Continue/);
+        assert.equal(
+          await page.locator("#chapterName").textContent(),
+          "Chapter Two: Driftwood Docks",
+        );
+        await page.locator("#playBtn").click();
+        assert.equal(
+          await readLine(page, () => page.keyboard.press("Space")),
+          BEATS.docks.lines[0][1],
+        );
+        await skipScene(page);
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const { wave, arena, perks, score } = window.__game.state;
+            return [wave, arena, perks, score];
+          }),
+          [3, 1, { spring: true }, 900],
+        );
+        // Losing gives the chapter back, not the whole story.
+        await dieAndRestart(page);
+        assert.deepEqual(
+          await page.evaluate(() => {
+            const { wave, arena, perks, score } = window.__game.state;
+            return [wave, arena, perks, score];
+          }),
+          [3, 1, { spring: true }, 900],
+        );
+      },
+    );
+  });
+
+const touchStory = async (page) => {
+  await page.locator("#playBtn").tap({ timeout: 30000 });
+  await page.waitForFunction(() => window.__game.state.mode === "scene");
+  for (const i of [0, 1]) {
+    const line = await readLine(page, () => page.touchscreen.tap(420, 120));
+    assert.equal(line, BEATS.prologue.lines[i][1]);
+    await page.touchscreen.tap(420, 120);
+  }
+  await page.locator("#skip").tap();
+  await page.waitForFunction(() => window.__game.state.mode === "play");
+  await page.evaluate(() => window.__e2e.fixture());
+  await visitLantern(page, 1);
+  await page.locator("#interact").tap();
+  await page.locator("#lantern:visible").waitFor();
+  assert.equal(
+    await page.evaluate(() => window.__e2e.shots.length),
+    0,
+    "the tap fired",
+  );
+  await finishCampaign(page);
+  await page.waitForFunction(() => window.__game.state.mode === "scene");
+  await page.locator("#skip:visible").tap();
+  await page.locator("#options [data-next=release]").tap();
+  assert.equal(
+    await readLine(page, () => page.touchscreen.tap(420, 120)),
+    BEATS.release.lines[0][1],
+  );
+  await skipScene(page, 90000);
+  await page.locator("#againBtn").tap();
+  await page.waitForFunction(() => window.__game.state.mode === "scene");
+  await skipScene(page);
+};
+
 const mobileGroup = async (browser) => {
   const group = "mobile";
   const context = await browser.newContext({
@@ -1376,8 +1789,11 @@ const mobileGroup = async (browser) => {
     watch(page, group);
     await page.addInitScript(seedScript);
     await bootPage(page, true);
-    await page.locator("#playBtn").tap({ timeout: 30000 });
-    await page.waitForFunction(() => window.__game.state.mode === "play");
+    await runCase(
+      group,
+      "touch plays a scene, lights a lantern and makes the choice",
+      () => touchStory(page),
+    );
 
     // RS-02: tapping a weapon slot selects it, without looking around or firing.
     await runCase(
@@ -1632,6 +2048,7 @@ const blocks = [
   { name: "desktop-weapons", run: desktopWeapons },
   { name: "desktop-restarts", run: desktopRestarts },
   { name: "desktop-audio", run: desktopAudio },
+  { name: "story", run: storyGroup },
   { name: "mobile", run: mobileGroup },
   { name: "startup", run: startupGroup },
 ];

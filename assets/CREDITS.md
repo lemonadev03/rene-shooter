@@ -47,6 +47,10 @@ Audio (`assets/audio/`, trimmed mono Opus/AAC excerpts, loudness-normalized; som
 - Beach: palm_bark (PBR WebP maps, 1k diffuse/roughness, 512px normal) — https://polyhaven.com/a/palm_bark — CC0.
 - Beach: palm_frond (photo alpha card, WebP; plant_39 from "60 CC0 vegetation textures") — https://opengameart.org/content/60-cc0-vegetation-textures — CC0.
 
-## Mode selector
+## Type and icons
 
-The Campaign, Sky Rush and Boss duel pictures in `menu-bay.webp`, `menu-rush.webp` and `menu-duel.webp` are captures of the game. The lettering is original SVG artwork. Menu controls and trophy silhouettes use [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, fill style, under the [MIT license](PHOSPHOR-LICENSE.txt).
+Titles, names and lantern stories are set in Marcellus. Everything else uses Barlow and Barlow Condensed. All three are under the [SIL Open Font License](fonts/OFL.txt). Controls and trophies use [Phosphor Icons](https://github.com/phosphor-icons/core) 2.1.1, fill style, under the [MIT license](PHOSPHOR-LICENSE.txt).
+
+## Characters
+
+Renae, Keeper Sinag, Basti and the Hush, with their lanterns, brazier and sea stack, are original models built in code. The story and everyone in it are invented.

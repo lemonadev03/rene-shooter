@@ -62,11 +62,12 @@ export function resetInput() {
   $("joyStick").style.transform = "translate(-50%,-50%)";
 }
 
-export function initInput({ tryJump, tryDash, setWeapon }) {
+export function initInput({ tryJump, tryDash, setWeapon, interact }) {
   addEventListener("keydown", (e) => {
     if (S.mode !== "play" || e.repeat) return;
     input.keys[e.code] = true;
     if (e.code === "KeyE") tryDash();
+    if (e.code === "KeyT") interact();
     if (e.code === "Space") {
       e.preventDefault();
       tryJump();

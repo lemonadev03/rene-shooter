@@ -18,6 +18,44 @@ import {
   WAVE_CLEAR_CHARGE,
   WAVE_SUBS,
 } from "../config/waves.js";
+import { REST_SECONDS } from "../story/config.js";
+
+/**
+ * The calm after a campaign wave. The next wave waits until the player lights
+ * the brazier or the time runs out. Runs on game time, so pausing holds it.
+ */
+export const rest = { left: 0, lit: false };
+/** Told when a wave starts and when it clears, by wave number. */
+export const waveHooks = {
+  /** @type {(wave: number) => void} */
+  start() {},
+  /** @type {(wave: number) => void} */
+  clear() {},
+};
+/** Time between lighting the brazier and the next wave (s). */
+const REST_TAIL = 1.8;
+let restText = "";
+export function startRest() {
+  rest.left = REST_SECONDS;
+  rest.lit = false;
+}
+export function endRest() {
+  rest.lit = true;
+  rest.left = Math.min(rest.left, REST_TAIL);
+}
+function updateRest(dt, travel) {
+  rest.left -= dt;
+  if (rest.left <= 0) {
+    rest.left = 0;
+    const next = S.wave + 1;
+    if (waveArena(next) !== S.arena) travel(next);
+    else spawnWave(next);
+    return;
+  }
+  const text = "Next wave in " + Math.ceil(rest.left) + "s";
+  if (text !== restText)
+    document.getElementById("wavePill").textContent = restText = text;
+}
 
 // Wave timers run on the wall clock, so they are pausable: while the tab is
 // hidden the frame loop stops, and they must stop with it.
@@ -68,9 +106,12 @@ export function resetWaves() {
   if (waveState.nextTimer) cancelTimer(waveState.nextTimer);
   waveState.nextTimer = null;
   waveState.clearT = 0;
+  rest.left = 0;
+  rest.lit = false;
 }
 export function spawnWave(n) {
   S.wave = n;
+  waveHooks.start(n);
   const template = waveTemplate(n);
   const endless = n > FINAL_WAVE;
   document.getElementById("wavePill").textContent =
@@ -129,6 +170,10 @@ export function updateWaves(dt, gameOver, travel) {
     }
   }
   const alive = enemies.length;
+  if (rest.left > 0) {
+    if (S.mode === "play") updateRest(dt, travel);
+    return alive;
+  }
   if (alive || waveState.pending || waveState.nextTimer || S.mode !== "play") {
     waveState.clearT = 0;
     return alive;
@@ -138,20 +183,17 @@ export function updateWaves(dt, gameOver, travel) {
     waveState.clearT = 0;
     if (S.wave === FINAL_WAVE) gameOver(true);
     else if (S.wave > FINAL_WAVE) {
-      showBanner("WAVE CLEAR", "Next stop · " + ARENAS[waveArena(S.wave + 1)]);
+      showBanner("WAVE CLEAR", "Next stop: " + ARENAS[waveArena(S.wave + 1)]);
       waveState.nextTimer = scheduleTimer(() => {
         waveState.nextTimer = null;
         if (S.mode === "play") travel(S.wave + 1);
       }, NEXT_WAVE_DELAY_MS);
-    } else if (waveArena(S.wave + 1) !== S.arena) travel(S.wave + 1);
-    else {
+    } else {
       S.hp = Math.min(MAX_HP, S.hp + WAVE_CLEAR_HP);
       S.water = Math.min(MAX_CHARGE, S.water + WAVE_CLEAR_CHARGE);
-      showBanner("WAVE CLEAR", "Health restored. Next wave coming.");
-      waveState.nextTimer = scheduleTimer(() => {
-        waveState.nextTimer = null;
-        if (S.mode === "play") spawnWave(S.wave + 1);
-      }, NEXT_WAVE_DELAY_MS);
+      showBanner("WAVE CLEAR", "Light the brazier when you're ready.");
+      startRest();
+      waveHooks.clear(S.wave);
     }
   }
   return alive;

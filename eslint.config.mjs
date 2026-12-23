@@ -39,6 +39,7 @@ export default [
       "scripts/smoke.mjs",
       "scripts/perf.mjs",
       "scripts/e2e.mjs",
+      "scripts/story.mjs",
     ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },

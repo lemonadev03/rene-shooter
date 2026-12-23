@@ -9,6 +9,9 @@ import {
 } from "../core/state.js";
 import { $ } from "../core/utils.js";
 import { DASH_COOLDOWN } from "../config/player.js";
+import { rest } from "../enemies/waves.js";
+import { calm } from "../story/story.js";
+import { blips } from "../story/places.js";
 
 const ctx = $("radar").getContext("2d");
 ctx.translate(120, 120);
@@ -74,6 +77,8 @@ export function updateRadar() {
   for (const spot of sunPoolSpots) dot(spot, "#ffdc45", 9, "pool");
   for (const powerup of powerups)
     dot(powerup.g.position, "#56ffd1", 6, "pickup");
+  for (const { pos, color, size, ring: hollow } of blips(calm))
+    dot(pos, color, size, hollow ? "pool" : "person");
   let boss;
   let count = waveState.pending;
   for (const e of enemies) {
@@ -91,6 +96,7 @@ export function updateRadar() {
   ctx.lineTo(-10, 10);
   ctx.fill();
   write("enemiesLeft", count + " left");
+  $("enemiesLeft").classList.toggle("hidden", rest.left > 0);
   $("boss").classList.toggle("hidden", !boss);
   if (boss) {
     $("boss").classList.toggle("exposed", !!boss.exposed);
@@ -99,7 +105,7 @@ export function updateRadar() {
     write(
       "warning",
       state.stasis > 0
-        ? "Frozen · " + Math.ceil(state.stasis) + "s"
+        ? "Frozen for " + Math.ceil(state.stasis) + "s"
         : boss.warning || "",
     );
     $("bossHp").style.transform =

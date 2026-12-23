@@ -2,11 +2,15 @@
 // Phosphor "fill" icons (256 viewBox). Path data copied exactly from
 // @phosphor-icons/core assets/fill/<name>-fill.svg; only size and color change.
 
-/** @typedef {"lightning" | "medal" | "timer" | "flag-checkered" | "waves" | "shooting-star" | "crown" | "question" | "music-notes" | "speaker-high" | "shield-star" | "trophy" | "fire" | "sneaker-move" | "heart" | "snowflake" | "sun" | "circles-three" | "play" | "arrow-counter-clockwise" | "warning"} IconName */
+/** @typedef {"lightning" | "medal" | "timer" | "flag-checkered" | "waves" | "shooting-star" | "crown" | "question" | "music-notes" | "speaker-high" | "shield-star" | "trophy" | "fire" | "sneaker-move" | "heart" | "snowflake" | "sun" | "circles-three" | "play" | "arrow-counter-clockwise" | "warning" | "lighthouse" | "campfire"} IconName */
 /** @typedef {{ name: IconName, color: string }} IconRef */
 
 /** @type {Record<IconName, string>} */
 export const ICONS = {
+  lighthouse:
+    "M208,80a8,8,0,0,0-8,8v16H188.85L184,55.2A8,8,0,0,0,181.31,50h0L138.44,11.88l-.2-.17a16,16,0,0,0-20.48,0l-.2.17L74.68,50v0A7.93,7.93,0,0,0,72,55.2L67.15,104H56V88a8,8,0,0,0-16,0v24a8,8,0,0,0,8,8H65.54l-9.47,94.48A16,16,0,0,0,72,232H184a16,16,0,0,0,15.92-17.56L190.46,120H208a8,8,0,0,0,8-8V88A8,8,0,0,0,208,80ZM87.24,64h81.52l4,40H136V88a8,8,0,0,0-16,0v16H83.23ZM72,216l4.81-48H179.19L184,216Z",
+  campfire:
+    "M132.19,25.19a8,8,0,0,0-8.38,0A156,156,0,0,0,96.24,48C77.77,67.13,68,87.9,68,108a60,60,0,0,0,120,0C188,60.08,134.47,26.59,132.19,25.19ZM128,152a24,24,0,0,1-24-24c0-24,24-40,24-40s24,16,24,40A24,24,0,0,1,128,152Zm95.62,74.42a8,8,0,0,1-10.05,5.2L128,204.39,42.43,231.62a8,8,0,1,1-4.85-15.25l64-20.37-64-20.38a8,8,0,1,1,4.85-15.24L128,187.6l85.57-27.22a8,8,0,1,1,4.85,15.24l-64,20.38,64,20.37A8,8,0,0,1,223.62,226.42Z",
   medal:
     "M216,96A88,88,0,1,0,72,163.83V240a8,8,0,0,0,11.58,7.16L128,225l44.43,22.21A8.07,8.07,0,0,0,176,248a8,8,0,0,0,8-8V163.83A87.85,87.85,0,0,0,216,96ZM56,96a72,72,0,1,1,72,72A72.08,72.08,0,0,1,56,96Zm16,0a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z",
   timer:

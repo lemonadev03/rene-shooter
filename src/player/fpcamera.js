@@ -86,9 +86,11 @@ export function updateCamera(dt, sprint = false) {
   camera.updateMatrixWorld(true);
 }
 
-/** @param {number} t */
-export function updateTitleCamera(t) {
-  // Keep the shoreline and offshore landmarks framed during arena previews.
+/**
+ * The shoreline behind the upgrade and results screens.
+ * @param {number} t
+ */
+export function updateShoreCamera(t) {
   camera.position.set(Math.sin(t * 0.035) * 5, 3.8, 0);
   camera.lookAt(0, -2.2, 60);
   if (camera.fov !== 72) {

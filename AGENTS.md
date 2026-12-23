@@ -22,10 +22,10 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 - Run `npm run format` instead of hand-formatting. Prettier writes source, scripts, tests and `eslint.config.mjs`. HTML, CSS and Markdown are ignored. Verify with `npm run format:check`.
 - `npm run check` checks syntax, import maps, paths, named exports and preloads.
 - `npm run typecheck` checks types without emitting files (`tsc --noEmit`). Coverage is limited to [tsconfig.json](tsconfig.json) `include`. To opt a file in, add `// @ts-check` and JSDoc types, then add it to that list.
-- `npm test` runs `test/*.test.mjs`. Tests import only `src/config/*` and `src/enemies/waveComposition.js`. Keep both loadable in plain Node without the DOM or `three`.
+- `npm test` runs `test/*.test.mjs`. Tests import only `src/config/*`, `src/enemies/waveComposition.js` and the story's `config`, `progress`, `scenes` and `script` modules. Keep them loadable in plain Node without the DOM or `three`.
 - `npm run smoke` plays waves 1 and 2 and fails on page or console errors or `#err` text. Smoke and e2e default to software WebGL. On a Mac use `SMOKE_GPU=metal npm run smoke` or `E2E_GPU=metal npm run e2e` for the GPU.
 - `npm run e2e` runs every block in order. `E2E_QUALITY` defaults to `low`. `E2E_SHARD=i/n` runs only one shard. `E2E_SHARD=1/3 node scripts/e2e.mjs --list` previews the split without a browser.
-- Add a named case to [e2e.mjs](scripts/e2e.mjs) for each gameplay fix. Drive real Playwright input, module functions, `state`, `input`, `look` and `window.__game`. Each block owns its contexts and pages. Keep dependent cases together (RS-04, RS-07 and RS-05 in `desktop-restarts`).
+- Add a named case to [e2e.mjs](scripts/e2e.mjs) for each gameplay fix. Drive real Playwright input, module functions, `state`, `input`, `look` and `window.__game`. Each block owns its contexts and pages. Keep dependent cases together (RS-04, RS-07 and RS-05 in `desktop-restarts`, all of `story`).
 - To rebalance, download CI `e2e-results-*` artifacts into `test-results/`, run `npm run e2e:timings` and commit [the weights](scripts/e2e-timings.json). [CI](.github/workflows/checks.yml) runs static checks, smoke and three isolated shards in parallel.
 - `npm run perf [-- --runs 3 --q high --json out.json --url <deployed base URL>]` runs locally on the Mac GPU, outside CI. See [regression cases and measurements](README.md#browser-checks).
 
@@ -38,7 +38,15 @@ From the root, use Node 22.x (22.13 or later) or Node 24+. Run `npm ci`, then `n
 
 ## Game modes
 
-Use Campaign, Sky Rush and Boss duel in the menu. Endless continues a campaign win. Sunfall is the charged solar strike. Shatter is a dash through a frozen enemy. Keep Sky Rush independent of wave timers, combat controls and the viewmodel. Reset the course, ghost, Sunfall, active powers and tracked targets on restart or arena change. Campaign travel preserves upgrades and stored solar power. Reversal intercepts one hit through the controller damage hook. Reset Reversal and Overdrive at each arena change, and keep trophies earned during travel in the run summary.
+Use Campaign, Sky Rush and Boss duel in the menu. Only Campaign has a story. Endless continues a campaign win. Sunfall is the charged solar strike. Shatter is a dash through a frozen enemy. Keep Sky Rush independent of wave timers, combat controls and the viewmodel. Reset the course, ghost, Sunfall, active powers and tracked targets on restart or arena change. Campaign travel preserves upgrades and stored solar power. Reversal intercepts one hit through the controller damage hook. Reset Reversal and Overdrive at each arena change, and keep trophies earned during travel in the run summary.
+
+## Story
+
+- Lines live in [script.js](src/story/script.js), staging in [scenes.js](src/story/scenes.js). `npm test` checks that every scene is staged. Change a line only when asked.
+- Step story timing with game time inside the director's generators. Never use timers or `Math.random` in `src/story`, or pausing and seeded tests break.
+- A scene must end in `beginArena` or `endRun` through its `done` callback. Clear new story state in `resetStory`.
+- The next campaign wave starts from `rest` in [waves.js](src/enemies/waves.js), on game time. Tests light the brazier with `lightBrazier` in [scripts/story.mjs](scripts/story.mjs).
+- Check scenes at 360 wide as well as on desktop. `frame` in [stage.js](src/story/stage.js) widens the lens on tall screens.
 
 ## Tuning and rendering
 
