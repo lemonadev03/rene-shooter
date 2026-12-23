@@ -254,6 +254,7 @@ export function openTalk(who, [x, z]) {
   const here = [x, groundAt(x, z), z];
   place(cast.renae, { at: here, face: there, pose: "rest" });
   person.place(there, here);
+  for (const pool of pools) pool.visible = false;
   looks.set("renae", who).set(who, "renae");
   seat.person = person;
   edge.rim.value.setRGB(0.85, 0.6, 0.45);
@@ -298,6 +299,7 @@ export function closeTalk() {
   cast.renae.show(false);
   cast.renae.say(false);
   seat.person?.say(false);
+  for (const pool of pools) pool.visible = true;
   looks.delete("renae");
   shot = undefined;
 }
@@ -335,6 +337,7 @@ export function updateStage(dt, t) {
   if (cast.renae.root.visible) {
     lampGoal.setFromMatrixPosition(cast.renae.lamp.fire.matrixWorld);
     lampGoal.y += 0.12;
+    if (shot?.lamp) lampGoal.set(...shot.lamp);
     lampPower = 5;
   }
   if (lamp.intensity < 0.05) lamp.position.copy(lampGoal);

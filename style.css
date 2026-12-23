@@ -279,7 +279,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
 @media(pointer:fine) and (max-width:930px){
  #abilities kbd{display:block;position:absolute;right:2px;top:3px;background:none;font-size:11px;padding:0 2px;color:#d2ddf9}
 }
-@media(min-width:700px) and (max-height:680px){
+@media(min-width:700px) and (max-height:860px){
  #guide{width:min(96vw,830px);padding:16px 24px 17px}
  #guide h2{font-size:34px}
  .guideBody{display:grid;grid-template-columns:1.22fr 1fr;gap:24px;margin:16px 0}
@@ -351,7 +351,8 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #duelTime:not(:empty){top:10px;right:56px;font-size:20px}
  #end.screen{gap:8px}
  #end .stats div{padding:5px 18px}
- #guide .guideBody{margin:10px 0}
+ #guide h2{font-size:28px}
+ #guide .guideBody{margin:8px 0}
  #guide p,#guide .touchHelp,#ultimateGuide{font-size:13px}
 }
 
@@ -426,13 +427,14 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
 #options button:is(:hover,:focus){border-color:var(--ember);background:#322a63;outline:none}
 #options button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
 #card,#closing{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12em;padding:0 20px;text-align:center;color:var(--cream);font:400 clamp(38px,6vw,88px)/1.12 var(--f-display);background:radial-gradient(ellipse 60% 44%,#0f0c2694,transparent);text-shadow:0 2px 30px #0f0c26b0;pointer-events:none}
-#closing{font-size:clamp(34px,5vw,72px);text-wrap:balance}
-#credits{position:absolute;inset:0;overflow:hidden;cursor:default;background:#0f0c26a6}
+/* The end is morning, so its type is dark on light */
+#closing{font-size:clamp(34px,5vw,72px);text-wrap:balance;color:#1b1738;background:radial-gradient(ellipse 62% 40%,#fff6e4b8,#fff6e400);text-shadow:0 0 22px #fff6e4}
+#credits{position:absolute;inset:var(--bar) 0;overflow:hidden;cursor:default;background:#fff4e0ba;color:#1b1738}
 #credits.still{overflow:auto}
 #roll{width:min(560px,calc(100vw - 40px));margin:0 auto;padding:8vh 0;will-change:transform;font:500 18px/1.5 var(--f-text)}
-#roll h2{text-align:center;color:var(--cream);font-size:clamp(60px,8vw,112px)}
+#roll h2{text-align:center;color:#1b1738;font-size:clamp(60px,8vw,112px)}
 #roll dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px;margin:64px 0}
-#roll dt{text-align:right;color:#fff3dabf}
+#roll dt{text-align:right;color:#4d4767}
 #roll p{text-align:center;max-width:430px;margin:36px auto;text-wrap:balance}
 /* Talking and lanterns, over play */
 #interact{position:absolute;left:50%;top:57%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 18px 8px 10px;border-radius:8px;clip-path:none;background:#1a1638eb;color:#fff;font:600 17px var(--f-text);letter-spacing:0;text-transform:none;white-space:nowrap;pointer-events:auto}
@@ -463,6 +465,7 @@ kbd{font:700 15px var(--f-num);padding:1px 5px 3px;background:#234886}
  #lanternLine{font-size:18px}
  #interact{top:55%}
  #roll dl{gap:10px 16px;font-size:16px}
+ #closing{padding-bottom:26vh}
 }
 @media(max-height:500px){
  #story{--bar:min(8vh,7vw)}

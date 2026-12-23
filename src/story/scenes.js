@@ -12,6 +12,7 @@
  * @property {number | [number, number]} fov Vertical field of view (degrees).
  * @property {number} seconds Length of the move.
  * @property {boolean} [pair] Keep both people in frame on a tall screen.
+ * @property {Point} [lamp] Hold the lamp here instead of at Renae's lantern.
  * @property {number} [tall] Move the aim by this much in X on a tall screen (m).
  *
  * @typedef {"renae" | "sinag" | "basti" | "hush"} Actor
@@ -123,10 +124,11 @@ export const SCENES = {
       },
       {
         line: 9,
-        eye: [p(-1.6, 1.15, 3.2), p(-3.4, 2.1, 7.2)],
-        at: [p(-0.35, 1.4, 0.2), p(-0.1, 1.15, 0)],
+        // They sink down the frame and leave the sky to the chapter card.
+        eye: [p(-1.6, 1.15, 3.2), p(-3.9, 2.3, 8.8)],
+        at: [p(-0.35, 1.4, 0.2), p(-0.1, 3.1, 0)],
         fov: 36,
-        seconds: 11,
+        seconds: 7.5,
       },
     ],
     cues: {
@@ -194,6 +196,7 @@ export const SCENES = {
         ],
         fov: 33,
         seconds: 10,
+        lamp: [-0.1, 1.75, 6.1],
       },
       {
         line: 3,
@@ -346,6 +349,7 @@ export const SCENES = {
         ],
         fov: 42,
         seconds: 12,
+        pair: true,
       },
       {
         line: 1,
@@ -611,7 +615,7 @@ export const SCENES = {
         ],
         fov: [44, 52],
         seconds: 26,
-        tall: -3,
+        tall: -4.6,
       },
     ],
     cues: {
