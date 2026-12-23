@@ -15,7 +15,7 @@ function makeGlow(color, intensity, distance) {
 
 // Each gameplay kind maps 1:1 to the sculpted creature of the same index in
 // waterCreature.js (CREATURES uses the same names and body scales as MON).
-// The creature owns its look and animation (pose, morphs, spray, Coral armor,
+// The creature owns its look and animation (pose, morphs, spray, shell armor,
 // rain cloud); this module adds the game-facing parts: glow anchor, HP bar,
 // shadows and pooling. Stage with telegraphs and the Undertow rig visible
 // for warmup, then select the appropriate variant on spawn.
@@ -146,7 +146,7 @@ function applyTier(m) {
 // every reuse, and the creature's animation state is reset with it; the pool never
 // holds more than the most that were alive at once.
 const monsterPools = MON.map(() => []);
-// Most of each kind that one wave can hold at once, counting the droplets a Puddler
+// Most of each kind that one wave can hold at once, counting the Wisps a Splitter
 // leaves behind. Derived from the wave data in waveComposition.js. Warm-up builds this
 // many up front.
 const MONSTER_POOL_SIZE = maxAliveByKind();
@@ -184,7 +184,7 @@ function acquireMonster(kind) {
   return pooled;
 }
 // Safe to call twice for one monster. Never call it while `enemies` is being
-// iterated: a Puddler's children are acquired during that loop and must not get a
+// iterated: a Splitter's children are acquired during that loop and must not get a
 // group that is still being visited.
 function releaseMonster(e) {
   const slot = monsterSlots.get(e.g);

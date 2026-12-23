@@ -5,14 +5,14 @@ import * as THREE from "three";
 import { air } from "../world/atmosphere.js";
 
 export const CREATURES = [
-  { name: "DROPLET", s: 1, radius: 0.58 },
-  { name: "TIDE BRUTE", s: 1.7, radius: 0.62 },
-  { name: "JETTER", s: 1.15, radius: 0.56 },
-  { name: "SURFER", s: 0.92, radius: 0.62 },
-  { name: "GUSHER", s: 1.12, radius: 0.62 },
-  { name: "PUDDLER", s: 1.3, radius: 0.78 },
-  { name: "CORAL WARDEN", s: 1.25, radius: 0.62 },
-  { name: "RAIN SHAMAN", s: 1.05, radius: 0.55 },
+  { name: "WISP", s: 1, radius: 0.58 },
+  { name: "GLOAM BRUTE", s: 1.7, radius: 0.62 },
+  { name: "SPITTER", s: 1.15, radius: 0.56 },
+  { name: "DARTER", s: 0.92, radius: 0.62 },
+  { name: "SWELLER", s: 1.12, radius: 0.62 },
+  { name: "SPLITTER", s: 1.3, radius: 0.78 },
+  { name: "SHELL WARDEN", s: 1.25, radius: 0.62 },
+  { name: "DUSK SHAMAN", s: 1.05, radius: 0.55 },
 ];
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const smooth = (a, b, x) => {
