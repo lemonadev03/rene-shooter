@@ -721,7 +721,8 @@ const desktopWeapons = (browser) =>
     };
     const heatNominal = 2 / HEAT_RAY_COOLDOWN;
     const spongeNominal = 2 / SPONGE_COOLDOWN;
-    // The sea heals, then carries the player home. It must never cost health.
+    // The cloud sea holds the player up, heals, then an updraft carries them home.
+    // It must never cost health or charge.
     await runCase(
       group,
       "the sea heals, never hurts and returns the player to shore",
@@ -735,27 +736,106 @@ const desktopWeapons = (browser) =>
             load("src/core/state.js"),
           ]);
           const { state, player } = window.__game;
+          const notice = document.getElementById("oceanWarn");
           const inSea = () => ocean.inSea(player.pos.x, player.pos.z);
-          player.pos.set(0, 0, 21);
-          state.hp = 40;
-          input.keys.KeyW = input.keys.ShiftLeft = true;
-          const started = inSea();
-          let lowest = state.hp;
-          let landed = false;
-          for (let i = 0; i < 60 * 8; i++) {
+          const step = () => {
             controller.updatePlayer(1 / 60);
             controller.updateSurvival(1 / 60);
-            lowest = Math.min(lowest, state.hp);
-            landed ||= i > 60 * 4 && !inSea();
+          };
+          // One jump from standing, in frames in the air and metres.
+          const jump = (z) => {
+            window.__e2e.fixture();
+            player.pos.set(0, 0, z);
+            step();
+            controller.tryJump();
+            let frames = 0;
+            let height = 0;
+            do {
+              step();
+              frames++;
+              height = Math.max(height, player.pos.y);
+            } while (!player.onGround && frames < 600);
+            return { frames, height };
+          };
+          const onLand = jump(-10);
+          const onCloud = jump(21);
+
+          window.__e2e.fixture();
+          player.pos.set(0, 0, 21);
+          state.hp = 40;
+          state.water = 50;
+          input.keys.KeyW = input.keys.ShiftLeft = true;
+          const started = inSea();
+          const result = {
+            started,
+            onLand,
+            onCloud,
+            lowest: state.hp,
+            leastCharge: state.water,
+            farthestStep: 0,
+            peak: 0,
+            notices: [],
+            immune: true,
+          };
+          for (let i = 0; i < 60 * 7; i++) {
+            const { x, y, z } = player.pos;
+            step();
+            const text = notice.classList.contains("hidden")
+              ? ""
+              : notice.textContent.replace(/[\d.]+/, "#");
+            if (text && result.notices.at(-1) !== text)
+              result.notices.push(text);
+            if (text.startsWith("An updraft")) {
+              // A hit while the wind has them must not land.
+              player.hurtCd = 0;
+              const { hp } = state;
+              controller.hurtPlayer(10);
+              result.immune &&= state.hp === hp;
+              input.keys.KeyW = input.keys.ShiftLeft = false;
+              result.peak = Math.max(result.peak, player.pos.y);
+              result.farthestStep = Math.max(
+                result.farthestStep,
+                player.pos.distanceTo({ x, y, z }),
+              );
+            }
+            result.lowest = Math.min(result.lowest, state.hp);
+            result.leastCharge = Math.min(result.leastCharge, state.water);
           }
           input.keys.KeyW = input.keys.ShiftLeft = false;
-          return { started, lowest, landed, hp: state.hp, mode: state.mode };
+          return {
+            ...result,
+            landed: !inSea() && player.onGround,
+            hidden: notice.classList.contains("hidden"),
+            hp: state.hp,
+            mode: state.mode,
+          };
         });
-        assert.equal(swim.started, true, "case starts in the sea");
+        assert.equal(swim.started, true, "case starts in the clouds");
+        assert.ok(
+          swim.onCloud.height > swim.onLand.height * 1.3,
+          `clouds spring higher: ${swim.onCloud.height} against ${swim.onLand.height}`,
+        );
+        assert.ok(
+          swim.onCloud.frames > swim.onLand.frames * 1.5,
+          `clouds fall slower: ${swim.onCloud.frames} against ${swim.onLand.frames} frames`,
+        );
         assert.equal(swim.lowest, 40, "health never drops");
-        assert.ok(swim.hp >= 60, `the sea heals, got ${swim.hp}`);
-        assert.equal(swim.landed, true, "the tide lands the player");
+        assert.equal(swim.leastCharge, 50, "charge never drops");
+        assert.equal(swim.immune, true, "nothing hurts on the way home");
+        assert.ok(swim.hp >= 60, `the clouds heal, got ${swim.hp}`);
+        assert.deepEqual(swim.notices, [
+          "Healing for # s",
+          "An updraft is carrying you home",
+        ]);
+        assert.ok(swim.peak > 4, `the updraft lifts, got ${swim.peak} m`);
+        assert.ok(
+          swim.farthestStep < 0.35,
+          `the arc is smooth, largest step ${swim.farthestStep} m`,
+        );
+        assert.equal(swim.landed, true, "the updraft lands the player");
+        assert.equal(swim.hidden, true, "the notice clears after landing");
         assert.equal(swim.mode, "play");
+        return `jump ${swim.onLand.height.toFixed(1)} m on sand, ${swim.onCloud.height.toFixed(1)} m on cloud`;
       },
     );
 
@@ -1297,7 +1377,12 @@ const desktopAudio = async (browser) => {
           audio.stepSound(false);
           audio.stepSound(true);
           const debug = audio.audioDebug();
-          return { loaded: debug.loaded.length, ambienceOn: debug.ambienceOn };
+          // Sounds built in the page need no download, so they may be in.
+          return {
+            loaded: debug.recorded.filter((name) => debug.loaded.includes(name))
+              .length,
+            ambienceOn: debug.ambienceOn,
+          };
         }, SIGNATURES);
         assert.equal(before.loaded, 0, "clips loaded while requests stalled");
         assert.equal(before.ambienceOn, false);
@@ -1308,9 +1393,12 @@ const desktopAudio = async (browser) => {
               new URL("src/core/audio.js", location.href).href
             );
             const d = audio.audioDebug();
-            return { loaded: d.loaded.length, ambienceOn: d.ambienceOn };
+            return {
+              missing: d.expected.filter((name) => !d.loaded.includes(name)),
+              ambienceOn: d.ambienceOn,
+            };
           });
-          if (debug.loaded >= 23 && debug.ambienceOn) break;
+          if (!debug.missing.length && debug.ambienceOn) break;
           assert.ok(i < 120, `clips never loaded: ${JSON.stringify(debug)}`);
           await stalled.waitForTimeout(500);
         }
@@ -1322,7 +1410,6 @@ const desktopAudio = async (browser) => {
           const debug = audio.audioDebug();
           const silent = [];
           for (const name of debug.sounds) {
-            if (name === "ambSurf" || name === "ambWind") continue;
             // Wait for a free voice, then the recorded buffer must play.
             let played = false;
             for (let i = 0; i < 40 && !played; i++) {

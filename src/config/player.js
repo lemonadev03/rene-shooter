@@ -1,5 +1,5 @@
 // @ts-check
-// Player tuning: size, speeds, jumping, gravity, the returning tide, and
+// Player tuning: size, speeds, jumping, gravity, the cloud sea, and
 // charge and HP regeneration. Units: m, m/s, m/s², s, HP, % charge.
 // Charge is stored as `state.water`.
 
@@ -9,16 +9,33 @@ export const PLAYER_R = 0.45;
 /** Height of the capsule, used for the head bump under the pier (m). */
 export const PLAYER_HEIGHT = 1.85;
 
-/** Free swimming time before the tide carries the player back to shore (s). */
+// The sea is made of clouds. It holds the player up, heals, and never hurts.
+/** Free time in the clouds before an updraft carries the player home (s). */
 export const OCEAN_GRACE = 4;
-/** HP healed per second while swimming inside the grace window (HP/s). */
+/** HP healed per second in the clouds inside the grace window (HP/s). */
 export const OCEAN_HEAL_RATE = 6;
-/** Time in the sea before the healing countdown appears (s). */
+/** Time in the clouds before the healing countdown appears (s). */
 export const OCEAN_WARNING_TIME = 0.3;
-/** How much faster ocean time falls back to zero on shore than it builds (unitless multiplier). */
+/** How much faster cloud time falls back to zero on the isle than it builds (unitless multiplier). */
 export const OCEAN_RECOVERY_RATE = 2;
-/** Shoreward speed of the returning tide, faster than a sprint so it always lands you (m/s). */
-export const OCEAN_RETURN_SPEED = 13;
+/** Upward speed of a jump off the clouds, against JUMP_VELOCITY on land (m/s). */
+export const CLOUD_JUMP_VELOCITY = 11.6;
+/** Downward acceleration while falling over the clouds, against GRAVITY (m/s²). */
+export const CLOUD_FALL_GRAVITY = 8;
+/** Fastest fall over the clouds (m/s). */
+export const CLOUD_FALL_SPEED = 3.6;
+/** How quickly the clouds slow a fall that is already faster than that (1/s). */
+export const CLOUD_CATCH_RATE = 7;
+/** Height of the updraft's arc above where it starts (m). */
+export const UPDRAFT_HEIGHT = 5.2;
+/** Fastest an updraft can rise, so clearing the edge of a deck is not a jolt (m/s). */
+export const UPDRAFT_RISE = 9;
+/** Shortest time an updraft takes (s). */
+export const UPDRAFT_MIN_TIME = 1.7;
+/** Extra time for each metre it carries the player (s/m). */
+export const UPDRAFT_TIME_PER_M = 0.06;
+/** How far inland of the cloud line an updraft sets the player down (m). */
+export const UPDRAFT_INLAND = 3.2;
 
 /** West walking limit (m). */
 export const BOUNDS_MIN_X = -52;
@@ -97,8 +114,6 @@ export const CHARGE_RATE_REST = 6;
 export const CHARGE_REST_DELAY = 0.65;
 /** Multiplier for passive charge with the Solar perk (unitless). */
 export const SOLAR_MULT = 2;
-/** Charge change per second in saltwater (% charge/s, negative drains). */
-export const CHARGE_RATE_OCEAN = -9;
 /** Charge below which the low charge hint shows (% charge). */
 export const LOW_CHARGE_HINT = 28;
 
