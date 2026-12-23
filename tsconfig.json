@@ -40,6 +40,10 @@
     "src/vfx/beam.js",
     "src/enemies/monsterLights.js",
     "src/player/fpcamera.js",
-    "src/ui/icons.js"
+    "src/ui/icons.js",
+    "src/story/config.js",
+    "src/story/progress.js",
+    "src/story/scenes.js",
+    "src/story/script.js"
   ]
 }

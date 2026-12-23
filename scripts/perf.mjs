@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { startServer } from "./serve.mjs";
+import { lightBrazier, seeEnding, skipScene } from "./story.mjs";
 
 const { values: options } = parseArgs({
   options: {
@@ -150,6 +151,8 @@ async function runOnce(origin) {
         await import(new URL("src/core/state.js", location.href).href)
       ).waveState;
     });
+    await page.waitForFunction(() => window.__game.state.mode === "scene");
+    await skipScene(page);
     for (let wave = 1; wave <= WAVES; wave++) {
       await page.waitForFunction(
         (expected) => window.__game.state.wave === expected,
@@ -168,10 +171,17 @@ async function runOnce(origin) {
         });
       }
       await page.evaluate(() => window.__game.killAll());
+      if (wave === WAVES) break;
+      await lightBrazier(page);
       if (wave === 2 || wave === 4) {
         await page.locator("#choices button").first().click();
+        await page.waitForFunction(() => window.__game.state.mode === "scene");
+        await skipScene(page);
       }
+      // The atoll opens on another calm.
+      if (wave === 4) await lightBrazier(page);
     }
+    await seeEnding(page, "share");
     await page.waitForFunction(() => window.__perf.endMs, null, {
       timeout: 60000,
     });
@@ -190,14 +200,14 @@ async function runOnce(origin) {
         ),
       });
     }
-    // Play: from Play enabled through the first seconds of wave 1.
+    // Play: from Play enabled through the first seconds of the prologue.
     run.marks = { readyMs, clickMs, clearMs, endMs };
     run.play = describe(
       frames.filter(
         (frame) => frame.t >= readyMs && frame.t <= clickMs + PLAY_TAIL_MS,
       ),
     );
-    // End: from the wave 5 clear through the end screen's first seconds.
+    // End: from the wave 5 clear, through the skipped ending, to the end screen.
     run.end = describe(
       frames.filter(
         (frame) => frame.t >= clearMs && frame.t <= endMs + END_TAIL_MS,

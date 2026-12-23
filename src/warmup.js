@@ -17,6 +17,7 @@ import { heatBeamMesh } from "./vfx/beam.js";
 import { reefMaterial } from "./enemies/waterCreature.js";
 import { scorchMarksMesh } from "./vfx/impacts.js";
 import { iconEl } from "./ui/icons.js";
+import { warmStory } from "./story/story.js";
 
 // Far below the sand: staged objects go through every render pass (world, shadow,
 // GTAO) without ever being on screen.
@@ -90,7 +91,9 @@ export function stageWarmup() {
   const effects = [heatBeamMesh, scorchMarksMesh];
   const hidden = effects.map((mesh) => mesh.visible);
   for (const mesh of effects) mesh.visible = true;
+  const unstageStory = warmStory();
   return () => {
+    unstageStory();
     for (const object of staged) scene.remove(object);
     for (const copy of crackedShells) copy.removeFromParent();
     // The staged monsters and powerups become the pooled ones. Their position is
@@ -194,6 +197,11 @@ export async function warmDom() {
     row.append(iconEl("lightning", "#ffd23a", 16), name, secs, line);
     el.append(row);
   });
+  // The story's first line, card and prompt draw their type here too.
+  reveal("story", faint);
+  for (const id of ["plate", "card", "closing", "choice", "radio", "lantern"])
+    reveal(id);
+  reveal("interact");
   reveal("oceanWarn", (el) => {
     el.textContent = "In the ocean";
   });
@@ -201,10 +209,10 @@ export async function warmDom() {
     el.textContent = UI_GLYPHS;
   });
   reveal("endTitle", (el) => {
-    el.textContent = "NOT YET";
+    el.textContent = "Not yet";
   });
   reveal("endSub", (el) => {
-    el.textContent = "The water monsters took the beach.";
+    el.textContent = "The light is still yours.";
   });
   reveal("hitmark", (el) => {
     el.style.opacity = "1";
@@ -219,8 +227,9 @@ export async function warmDom() {
   $("killFeed").prepend(feedItem);
   // Paint exact end-screen content, including its final-size text runs.
   await settleDom(deadline);
-  $("endTitle").textContent = "BEACH SAVED";
-  $("endSub").textContent = "Keep your upgrades and score in Endless.";
+  $("endTitle").textContent = "The sun is up";
+  $("endSub").textContent =
+    "Endless is open. Your upgrades and score come with you.";
   await settleDom(deadline);
   feedItem.remove();
   for (const restore of restores) restore();
