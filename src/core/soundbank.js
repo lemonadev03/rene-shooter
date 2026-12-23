@@ -60,7 +60,8 @@ function play(out, name, start, note, gain, length = 9, attack = 0) {
   const from = floor(start * RATE);
   let n = min(out.length - from, floor(length * RATE));
   if (!sound.loop) n = min(n, floor((size - 1) / step));
-  const rise = max(1, attack * RATE);
+  // Held sounds start mid-wave, so they always need a moment to speak.
+  const rise = max(1, (sound.loop ? max(attack, 0.03) : attack) * RATE);
   const fall = min(n, RATE * (sound.loop ? 0.3 : 0.06));
   for (let i = 0; i < n; i++) {
     const x = (i * step) % size;

@@ -309,10 +309,10 @@ export function updateAudio(dt) {
 // calls are let go by.
 const SPEECH = {
   renae: { gap: 0.115, vol: 0.62, lilt: 2.2 },
-  ember: { gap: 0.1, vol: 0.4, lilt: 3.2 },
+  ember: { gap: 0.1, vol: 0.52, lilt: 3.2 },
   sinag: { gap: 0.15, vol: 0.72, lilt: 1.6 },
   basti: { gap: 0.125, vol: 0.62, lilt: 1.9 },
-  hush: { gap: 0.36, vol: 0.85, lilt: 0.9 },
+  hush: { gap: 0.36, vol: 0.62, lilt: 0.9 },
 };
 const speech = { who: "", last: -Infinity, count: 0, vowel: 0, rest: 0 };
 
