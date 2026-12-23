@@ -266,7 +266,7 @@ function banks() {
       random(),
     );
   }
-  for (let i = 0; i < 104; i++) {
+  for (let i = 0; i < 88; i++) {
     const a = i * 2.39996,
       r = 66 + 92 * random();
     const x = Math.sin(a) * r * 1.1,
@@ -274,7 +274,7 @@ function banks() {
     if (Math.abs(x) < 74 && z > -70 && z < 34) continue;
     put(x, z, 15 + r * 0.1 + 12 * random(), 0.24, random());
   }
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 38; i++) {
     const a = i * 2.39996 + 0.7,
       r = 180 + 90 * random();
     // Keep the horizon low under the sun.
@@ -295,7 +295,19 @@ function banks() {
     place.set([b.x, b.z, b.w, b.sink], i * 4);
     kind.set([Math.floor(b.shape * 4), b.shape * 97], i * 2);
   });
-  const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  // A heap never fills the top corners of its cell, so the card leaves them out.
+  const quad = new THREE.ShapeGeometry(
+    new THREE.Shape(
+      [
+        [0, 0],
+        [1, 0],
+        [1, 0.5],
+        [0.78, 1],
+        [0.22, 1],
+        [0, 0.5],
+      ].map(([x, y]) => new THREE.Vector2(x, y)),
+    ),
+  ).translate(-0.5, 0, 0);
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.index = quad.index;
   geometry.setAttribute("position", quad.attributes.position);

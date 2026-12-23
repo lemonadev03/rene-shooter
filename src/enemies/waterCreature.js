@@ -61,17 +61,18 @@ ripple.magFilter = THREE.LinearFilter;
 ripple.minFilter = THREE.LinearMipmapLinearFilter;
 ripple.generateMipmaps = true;
 ripple.needsUpdate = true;
-// A body of deep dusk. Behind its surface sit three layers of stars and a
+// A body of deep dusk. Behind its surface sit two layers of stars and a
 // drifting nebula, found by following the eye's ray inward, and at its heart the
 // warm light it swallowed. `dissolve` runs 0 to 1 when a creature is set free.
-// Every copy shares one program.
-export function nightMaterial(dissolve = { value: 0 }) {
+// Copies share a program per `sheer`: solid bodies hide what is behind them and
+// draw early, which costs far less than blending them over the sky.
+export function nightMaterial(dissolve = { value: 0 }, sheer = false) {
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.34,
     metalness: 0,
     envMapIntensity: 0.3,
-    transparent: true,
+    transparent: sheer,
   });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
@@ -131,7 +132,7 @@ float starLayer(vec3 p,float blur){
   vec3 id=floor(p),h=hash3(id),q=fract(p)-.5-(h-.5)*.56;
   float d=length(q);
   float size=.035+.085*h.x*h.x;
-  return step(.5,h.y)*(1.-smoothstep(size*.25,size+blur,d))*(.55+.45*sin(wcTime*(1.+h.z*2.6)+h.y*40.))*size/(size+blur);
+  return step(.4,h.y)*(1.-smoothstep(size*.25,size+blur,d))*(.55+.45*sin(wcTime*(1.+h.z*2.6)+h.y*40.))*size/(size+blur);
 }
 ` + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader
@@ -191,9 +192,8 @@ if(uFine>.5){
   float veil=texture2D(uNoise,q.zy*.47+q.xz*.29+cloud*.3).r;
   float gas=smoothstep(.34,.86,cloud*.62+veil*.42);
   inner+=mix(vec3(.17,.07,.42),vTint*.62,smoothstep(.3,.72,veil))*gas*(.2+.2*night);
-  float stars=starLayer((vFlow+into*.05)*8.,blur*8.*.33)
-    +starLayer((vFlow+into*.26)*12.+4.7,blur*12.*.33)
-    +.8*starLayer((vFlow+into*.55)*17.+9.1,blur*17.*.33);
+  float stars=starLayer((vFlow+into*.07)*8.5,blur*2.8)
+    +starLayer((vFlow+into*.36)*14.+4.7,blur*4.6);
   inner+=mix(vec3(.72,.82,1.),vec3(1.,.86,.66),cloud)*stars*3.4;
 }else inner=vTint*.13+vec3(.05,.03,.12);
 // The nearest the eye's ray comes to the heart decides its glow.

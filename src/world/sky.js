@@ -42,13 +42,15 @@ vec3 aurora(vec3 d){
   for(int i=0;i<2;i++){
     float k=float(i);
     float drift=uAirTime*(.05+.02*k);
-    float n=texture2D(uNoise,vec2(phase*.045+drift*.12+k*.37,.21+k*.4)).g;
+    float n=textureLod(uNoise,vec2(phase*.045+drift*.12+k*.37,.21+k*.4),0.).g;
     float hem=.2+.2*k+.34*(n-.5)+.05*sin(phase*2.3+drift*5.+k*2.);
     float edge=h-hem;
     float curtain=smoothstep(-.012,.05,edge)*exp(-max(edge,0.)*(5.6-k*1.5));
-    float pleat=texture2D(uNoise,vec2(phase*.42+drift*.4+n*.5,h*.05+k*.3)).g;
+    // Most of the dome has no curtain. Leave before the finer lookups there.
+    if(curtain<.004)continue;
+    float pleat=textureLod(uNoise,vec2(phase*.42+drift*.4+n*.5,h*.05+k*.3),0.).g;
     float rays=smoothstep(.22,.74,pleat);
-    float glow=smoothstep(.28,.66,texture2D(uNoise,vec2(phase*.11-drift*.2,k*.23)).g);
+    float glow=smoothstep(.28,.66,textureLod(uNoise,vec2(phase*.11-drift*.2,k*.23),0.).g);
     vec3 tone=mix(vec3(.05,1.,.55),vec3(.34,.3,1.05),smoothstep(.02,.3,edge));
     tone=mix(tone,vec3(.95,.24,.62),.55*smoothstep(.2,.46,edge));
     sum+=tone*curtain*(.25+.95*rays)*(.25+glow)*(1.-.35*k);

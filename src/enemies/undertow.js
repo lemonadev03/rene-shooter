@@ -236,9 +236,10 @@ for (let j = 0; j < sides; j++) {
   sine[j] = Math.sin(angle);
   cosine[j] = Math.cos(angle);
 }
-// One material for the veil and arms, sharing the creatures' program. A still
-// morph target keeps every night body on that one program.
+// The arms are solid and the veil is sheer. A still morph target lets the arms
+// share the creatures' program.
 const dusk = nightMaterial();
+const sheerDusk = nightMaterial(undefined, true);
 const still = (count) =>
   new THREE.BufferAttribute(new Float32Array(count * 3), 3);
 function makeDrape() {
@@ -282,6 +283,7 @@ const cloth = new THREE.ShaderMaterial({
     float fold=.5+.5*sin(u*46.+v*3.+sin(uAirTime*.9+u*9.)*.8);
     float torn=.72+.2*sin(u*31.)+.08*sin(u*83.);
     float a=(1.-smoothstep(torn-.22,torn,v))*smoothstep(.02,.16,u)*smoothstep(1.,.86,u);
+    if(a<.01)discard;
     vec2 q=vUv*vec2(54.,9.);vec2 id=floor(q);float h=h1(id);
     float star=step(.82,h)*(1.-smoothstep(.05,.3,length(fract(q)-.5)))*(.5+.5*sin(uAirTime*(1.+h*3.)+h*50.));
     vec3 c=mix(vec3(.02,.022,.09),vec3(.17,.14,.46),fold*.75)+vec3(.35,.4,1.)*smoothstep(torn-.3,torn,v)*.5;
@@ -526,7 +528,7 @@ export function makeUndertowRig(parent) {
   const rig = new THREE.Group();
   const crown = new THREE.Mesh((crownGeo ??= buildCrown()), crownMat);
   crown.userData.excludeFromAO = true;
-  const veil = new THREE.Mesh(bodyShape(8).geo, dusk);
+  const veil = new THREE.Mesh(bodyShape(8).geo, sheerDusk);
   veil.castShadow = true;
   const eye = makeEye();
   const iris = new THREE.Mesh(jewel, eye.material);

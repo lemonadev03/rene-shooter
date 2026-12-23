@@ -214,7 +214,10 @@ export function initFreed() {
   // The first eight show each kind once, far below the sand, during warm-up.
   for (let i = 0; i < SHAPES; i++) {
     const dissolve = { value: 0.5 };
-    const mesh = new THREE.Mesh(bodyShape(i % 9).geo, nightMaterial(dissolve));
+    const mesh = new THREE.Mesh(
+      bodyShape(i % 9).geo,
+      nightMaterial(dissolve, true),
+    );
     mesh.position.y = -100;
     mesh.frustumCulled = false;
     mesh.userData.excludeFromAO = true;

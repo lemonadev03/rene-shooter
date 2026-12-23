@@ -57,9 +57,9 @@ class SunShafts extends Pass {
         depthWrite: false,
         fragmentShader: `uniform sampler2D tDiffuse; uniform vec4 uSun; uniform float uReach; varying vec2 vUv;
         void main(){
-          vec2 stride=(uSun.xy-vUv)*uReach/10.;
+          vec2 stride=(uSun.xy-vUv)*uReach/7.;
           vec3 c=vec3(0.); float w=1.,total=0.;
-          for(int i=0;i<10;i++){c+=texture2D(tDiffuse,vUv+stride*float(i)).rgb*w;total+=w;w*=.93;}
+          for(int i=0;i<7;i++){c+=texture2D(tDiffuse,vUv+stride*float(i)).rgb*w;total+=w;w*=.9;}
           gl_FragColor=vec4(c/total,1.);
         }`,
       }),
@@ -90,10 +90,13 @@ class SunShafts extends Pass {
       .copy(sunDirection)
       .transformDirection(camera.matrixWorldInverse);
     const ahead = -p.z;
-    const strength =
-      0.42 * ambience.shafts * THREE.MathUtils.smoothstep(ahead, 0.2, 0.62);
+    const strength = Math.max(
+      0,
+      0.45 * ambience.shafts * THREE.MathUtils.smoothstep(ahead, 0.2, 0.62) -
+        0.045,
+    );
     // The warm-up frames always draw it, so its programs exist before play.
-    if (strength < 0.004 && !quality.warmingUp) return;
+    if (strength === 0 && !quality.warmingUp) return;
     p.applyMatrix4(camera.projectionMatrix);
     this.sun.x = ahead > 0.05 ? p.x * 0.5 + 0.5 : 0.5;
     this.sun.y = ahead > 0.05 ? p.y * 0.5 + 0.5 : 0.5;
